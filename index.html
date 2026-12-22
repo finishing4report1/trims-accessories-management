@@ -1,13 +1,2894 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Trims & Accessories | PO and Stock Reporting</title><style>
-:root{font-family:Segoe UI,Arial,sans-serif;color:#1a2d46;background:#f3f6fb}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}input,select{padding:10px;border:1px solid #cdd9e8;border-radius:8px;background:white;width:100%}input:focus,select:focus,button:focus-visible{outline:2px solid #5a93ff}label{display:block;font-size:12px;font-weight:700;color:#52647c;margin-bottom:6px}.login{min-height:100vh;display:grid;place-items:center;background:linear-gradient(135deg,#142747,#315bb6);padding:15px}.loginbox{background:white;border-radius:17px;padding:32px;width:min(410px,100%)}h1{font-size:24px;margin:0 0 8px}h2{font-size:18px;margin:0 0 14px}p{line-height:1.5}.muted{font-size:12px;color:#78889d}.field{margin-bottom:14px}.btn{background:#3569e9;color:white;border:0;border-radius:8px;padding:11px 16px;font-weight:700}.btn:hover{background:#2355ce}.light{background:white;color:#315a9e;border:1px solid #cfdbeb}.danger{background:#fff0ee;color:#a63b31;border:1px solid #f2c4be}.shell{display:none;min-height:100vh}.sidebar{width:255px;background:#142741;color:#c9d7ed;padding:24px 14px;flex-shrink:0}.brand{font-size:19px;font-weight:800;color:white;margin:6px 8px 28px}.nav{width:100%;padding:13px 11px;border:0;border-radius:9px;text-align:left;background:none;color:#c6d6ed;margin:3px 0}.nav.active,.nav:hover{background:#304d78;color:white}.main{min-width:0;flex:1}.top{background:white;border-bottom:1px solid #e2e8f1;padding:17px 25px;display:flex;justify-content:space-between;gap:10px;align-items:center}.content{max-width:1450px;padding:25px;margin:auto}.panel{background:white;border:1px solid #e1e8f1;border-radius:13px;padding:21px;margin-bottom:18px;box-shadow:0 3px 12px #14233e08}.grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px}.grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px}.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.tab{display:none}.tab.active{display:block}.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:10px;border:1px solid #e0e7f0;text-align:left;white-space:nowrap}th{background:#eef3fc;color:#405574}td input{min-width:78px;padding:8px}td .sizeinput{width:90px}tfoot td,.subtotal{background:#eaf2ff;font-weight:800}.note{background:#edf4ff;color:#375d91;border-radius:9px;padding:12px;font-size:12px;margin:12px 0}.ok{color:#117b55}.err{color:#b53b38}.pill{background:#e7f7ed;color:#127b50;border-radius:30px;padding:6px 10px;font-size:12px}.stack{display:grid;gap:10px}.mini{font-size:12px}.reportTitle{background:#eaf1ff;padding:15px;border-radius:9px;margin:12px 0}.nowrap{white-space:nowrap}@media(max-width:1000px){.grid{grid-template-columns:repeat(3,1fr)}.grid4{grid-template-columns:repeat(2,1fr)}.sidebar{width:205px}}@media(max-width:680px){.shell{flex-direction:column}.sidebar{width:100%;padding:12px;display:flex;flex-wrap:wrap;gap:5px}.brand{width:100%;margin:3px 0}.nav{width:auto;padding:9px;font-size:12px}.content{padding:12px}.top{padding:13px}.grid,.grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.panel{padding:13px}}@media print{.sidebar,.top,.no-print,.filters,.login{display:none!important}.shell,.main,.content,.tab.active{display:block!important}.content{padding:0}.panel{border:0;box-shadow:none;padding:0}body{background:white;color:black}table{font-size:9px}th,td{padding:5px;white-space:normal}#calc{display:block!important}#po,#movement,#history{display:none!important}#printArea{display:block!important}}
-</style></head><body><div class="login" id="login"><div class="loginbox"><h1>Trims & Accessories</h1><p class="muted">Purchase Order and Received & Delivered Reporting</p><div class="field"><label>User ID</label><input id="uid" placeholder="Enter demo user ID"></div><div class="field"><label>Password</label><input id="pwd" type="password" placeholder="Enter demo password"></div><button class="btn" id="sign">Login to demo</button><button class="btn light" id="forgot" style="margin-left:6px">Forgot password?</button><p class="note">Local prototype: any non-empty ID and password work. No real security, email OTP, or cloud database yet. Data is stored only in this browser.</p><p id="loginMsg" class="err mini"></p></div></div>
-<div class="shell" id="shell"><aside class="sidebar"><div class="brand">▦ Trims & Accessories</div><button class="nav active" data-page="po">▤ Purchase Order</button><button class="nav" data-page="movement">⇄ Received & Delivered</button><button class="nav" data-page="history">▥ Report History</button><button class="nav" data-page="calc">∑ Calculated Quantity</button><button class="nav" id="signout">↩ Logout</button></aside><div class="main"><header class="top"><b id="pageTitle">Purchase Order</b><span class="pill">Local demo · <span id="who"></span></span></header><div class="content">
-<section class="tab active" id="po"><h1>Trims & Accessories Purchase Order</h1><p class="muted">Create a PO, enter up to 12 custom sizes, and define its required items.</p><div class="panel"><h2>Order Information</h2><div class="grid"><div><label>Order date</label><input id="poDate" type="date"></div><div><label>Buyer</label><input id="buyer" list="buyers" placeholder="Buyer"></div><div><label>Style</label><input id="style" list="styles" placeholder="Style"></div><div><label>Colour</label><input id="colour" list="colours" placeholder="Colour"></div><div><label>PO number</label><input id="ponum" list="ponums" placeholder="PO"></div></div><datalist id="buyers"></datalist><datalist id="styles"></datalist><datalist id="colours"></datalist><datalist id="ponums"></datalist><h2 style="margin-top:24px">Size-wise Order Quantity</h2><p class="muted">Type size labels manually (e.g. XS, S, M, L, XL). Leave unused size labels blank.</p><div class="tablewrap"><table><thead><tr><th>Field</th><th colspan="12">Up to 12 Sizes</th><th>Total</th></tr></thead><tbody><tr id="sizeLabels"><th>Size</th></tr><tr id="sizeQty"><th>Order Qty</th></tr></tbody></table></div><p><b>Total Order Quantity: <span id="poTotal">0</span></b></p><h2 style="margin-top:22px">Required Trims / Accessories Items</h2><div class="row no-print"><input id="itemName" placeholder="Item name (e.g. Hangtag, Polybag, Carton)" style="flex:2;min-width:180px" list="itemNames"><datalist id="itemNames"></datalist><select id="itemMode" style="flex:1;min-width:160px"><option value="size">Size-wise</option><option value="flat">Not size-wise</option></select><button class="btn light" id="addItem">+ Add item</button></div><div class="tablewrap"><table><thead><tr><th>Item name</th><th>Reporting mode</th><th>Action</th></tr></thead><tbody id="itemRows"></tbody></table></div><div class="row no-print" style="margin-top:20px"><button class="btn" id="savePo">Save Purchase Order</button><button class="btn light" id="newPo">New / Clear</button></div><p id="poMsg" role="status" class="mini"></p></div><div class="panel"><h2>Previously Saved Purchase Orders</h2><div class="tablewrap"><table><thead><tr><th>Date</th><th>Buyer</th><th>Style</th><th>Colour</th><th>PO</th><th>Order Qty</th><th>Items</th></tr></thead><tbody id="savedPos"></tbody></table></div></div></section>
-<section class="tab" id="movement"><h1>Received & Delivered Reporting</h1><p class="muted">Select only previously saved PO information. Items and sizes load automatically.</p><div class="panel"><h2>Select Existing Purchase Order</h2><div class="grid4"><div><label>Buyer</label><select id="mBuyer"></select></div><div><label>Style</label><select id="mStyle"></select></div><div><label>Colour</label><select id="mColour"></select></div><div><label>PO</label><select id="mPo"></select></div></div><div class="grid4" style="margin-top:17px"><div><label>Reporting date</label><input type="date" id="mDate"></div><div><label>Transaction type</label><select id="mType"><option>Received</option><option>Delivered</option></select></div><div><label>Item name</label><select id="mItem"></select></div><div><label>Item mode</label><input id="mMode" readonly></div></div><div id="movementEditor" style="margin-top:18px"></div><p><b>Entered Total: <span id="mTotal">0</span></b></p><button class="btn" id="saveMovement">Save Received / Delivered Report</button><button class="btn light" id="clearMovement">Clear quantities</button><p id="mMsg" role="status" class="mini"></p></div></section>
-<section class="tab" id="calc"><h1>Calculated Quantity</h1><p class="muted">Search by any one or multiple fields, then select a PO to view its complete history.</p><div class="panel filters"><div class="grid"><div><label>Report date</label><input type="date" id="hDate"></div><div><label>Buyer</label><input id="hBuyer" list="buyers" placeholder="Search buyer"></div><div><label>Style</label><input id="hStyle" list="styles" placeholder="Search style"></div><div><label>Colour</label><input id="hColour" list="colours" placeholder="Search colour"></div><div><label>PO</label><input id="hPo" list="ponums" placeholder="Search PO"></div></div><div class="row" style="margin-top:15px"><button class="btn" id="searchHistory">Search</button><button class="btn light" id="resetHistory">Clear filters</button><button class="btn light" id="printReport">Print / Save as PDF</button></div><p class="muted">PDF export uses your browser's Print → Save as PDF.</p><div class="tablewrap"><table><thead><tr><th>Buyer</th><th>Style</th><th>Colour</th><th>PO</th><th>Transactions</th><th>Open</th></tr></thead><tbody id="historyMatches"></tbody></table></div></div><div class="panel" id="printArea"><div id="reportBody"><p class="muted">Select a saved PO from the results above to display its detailed report.</p></div></div></section>
-<section class="tab" id="history"><h1>Received & Delivered Report History</h1><p class="muted">Every saved Received and Delivered entry, newest first. Search and filter your saved transaction records.</p><div class="panel"><div class="grid4"><div><label>Report date</label><input type="date" id="txDate"></div><div><label>Buyer / Style / Colour / PO / Item</label><input id="txSearch" placeholder="Search saved records"></div><div><label>Type</label><select id="txType"><option value="">All types</option><option>Received</option><option>Delivered</option></select></div><div style="align-self:end"><button class="btn light" id="txClear">Clear filters</button></div></div><p class="muted">Duplicate records are blocked using PO + Item + Date + Type.</p><div class="tablewrap"><table><thead><tr><th>Date</th><th>Type</th><th>Buyer</th><th>Style</th><th>Colour</th><th>PO</th><th>Item</th><th>Size-wise quantities</th><th>Total</th></tr></thead><tbody id="txRows"></tbody></table></div></div></section></div></div></div><script>
-const $=id=>document.getElementById(id),KEY='trims_accessories_demo_v1';let store={pos:[],moves:[]},items=[],activePo=null,selectedHistory=null,lockPo=false,lockMove=false;try{const raw=localStorage.getItem(KEY);if(raw){const s=JSON.parse(raw);if(Array.isArray(s.pos)&&Array.isArray(s.moves))store=s}}catch(e){}const persist=()=>localStorage.setItem(KEY,JSON.stringify(store));const norm=v=>String(v||'').trim().toLowerCase();const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));const n=v=>{let x=Number(v);return Number.isFinite(x)&&x>=0&&Number.isInteger(x)&&x<=1e9?x:null};const today=()=>new Date().toLocaleDateString('en-CA');$('poDate').value=today();$('mDate').value=today();function message(id,text,bad=false){$(id).textContent=text;$(id).className=(bad?'err':'ok')+' mini'}function page(name){document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('active',e.id===name));document.querySelectorAll('[data-page]').forEach(e=>e.classList.toggle('active',e.dataset.page===name));$('pageTitle').textContent={po:'Purchase Order',movement:'Received & Delivered Reporting',history:'Report History',calc:'Calculated Quantity'}[name];if(name==='movement')refreshMovement();if(name==='history')renderTransactions();if(name==='calc')searchHistory()}document.querySelectorAll('[data-page]').forEach(e=>e.addEventListener('click',()=>page(e.dataset.page)));$('sign').onclick=()=>{if(!$('uid').value.trim()||!$('pwd').value){$('loginMsg').textContent='Enter both fields.';return}$('who').textContent=$('uid').value.trim().slice(0,25);$('login').style.display='none';$('shell').style.display='flex';refreshAll()};$('forgot').onclick=()=>{$('loginMsg').textContent='OTP recovery is not connected in this offline prototype.'};$('signout').onclick=()=>{$('shell').style.display='none';$('login').style.display='grid';$('pwd').value=''};
-for(let i=0;i<12;i++){let th=document.createElement('td'),td=document.createElement('td');th.innerHTML='<input class="sizeinput" data-size="'+i+'" placeholder="Size '+(i+1)+'">';td.innerHTML='<input class="sizeinput" data-qty="'+i+'" type="number" min="0" step="1" placeholder="0">';$('sizeLabels').appendChild(th);$('sizeQty').appendChild(td)}$('sizeLabels').insertAdjacentHTML('beforeend','<td>12 max</td>');$('sizeQty').insertAdjacentHTML('beforeend','<td id="inlineTotal">0</td>');const sizeEls=()=>[...document.querySelectorAll('[data-size]')],qtyEls=()=>[...document.querySelectorAll('[data-qty]')];function totalPo(){let t=qtyEls().reduce((a,e)=>a+(n(e.value)||0),0);$('poTotal').textContent=t.toLocaleString();$('inlineTotal').textContent=t.toLocaleString()}qtyEls().forEach(e=>e.addEventListener('input',totalPo));function renderItems(){$('itemRows').innerHTML=items.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+(x.mode==='size'?'Size-wise':'Not size-wise')+'</td><td><button class="btn danger" data-del="'+i+'">Remove</button></td></tr>').join('');document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{items.splice(+b.dataset.del,1);renderItems()})}function suggestions(){for(const [id,field] of [['buyers','buyer'],['styles','style'],['colours','colour'],['ponums','po']]){$(id).innerHTML=[...new Set(store.pos.map(p=>p[field]))].sort().map(x=>'<option value="'+esc(x)+'"></option>').join('')}$('itemNames').innerHTML=[...new Set(store.pos.flatMap(p=>p.items.map(i=>i.name)))].map(x=>'<option value="'+esc(x)+'"></option>').join('')}function poKey(p){return [p.buyer,p.style,p.colour,p.po].map(norm).join('|')}function findPo(){return store.pos.find(p=>poKey(p)===poKey({buyer:$('buyer').value,style:$('style').value,colour:$('colour').value,po:$('ponum').value}))}function updatePoLock(){lockPo=!!findPo();$('savePo').disabled=lockPo;message('poMsg',lockPo?'This Buyer + Style + Colour + PO combination already exists. Duplicate save is blocked.':'')}['buyer','style','colour','ponum'].forEach(id=>$(id).addEventListener('input',updatePoLock));$('addItem').onclick=()=>{const name=$('itemName').value.trim(),mode=$('itemMode').value;if(!name){message('poMsg','Enter an item name.',true);return}if(items.some(x=>norm(x.name)===norm(name))){message('poMsg','This item is already added.',true);return}items.push({name,mode});$('itemName').value='';renderItems();message('poMsg','Item added.')};function newPo(){$('poDate').value=today();['buyer','style','colour','ponum','itemName'].forEach(id=>$(id).value='');sizeEls().forEach(e=>e.value='');qtyEls().forEach(e=>e.value='');items=[];renderItems();totalPo();updatePoLock()}$('newPo').onclick=newPo;
-$('savePo').onclick=()=>{if(lockPo||findPo()){updatePoLock();return}const p={id:crypto.randomUUID?crypto.randomUUID():String(Date.now()),date:$('poDate').value,buyer:$('buyer').value.trim(),style:$('style').value.trim(),colour:$('colour').value.trim(),po:$('ponum').value.trim(),sizes:[],qty:[],items:items.map(x=>({...x}))};if(!p.date||![p.buyer,p.style,p.colour,p.po].every(Boolean)){message('poMsg','Date, Buyer, Style, Colour and PO are required.',true);return}let seen=new Set();for(let i=0;i<12;i++){let size=sizeEls()[i].value.trim(),qraw=qtyEls()[i].value.trim();if(!size&&qraw){message('poMsg','Enter the size label for every quantity.',true);return}if(size){if(seen.has(norm(size))){message('poMsg','Duplicate size label: '+size,true);return}seen.add(norm(size));let q=n(qraw||0);if(q===null){message('poMsg','Quantities must be non-negative whole numbers.',true);return}p.sizes.push(size);p.qty.push(q)}}if(!p.sizes.length||p.qty.reduce((a,b)=>a+b,0)<=0||!p.items.length){message('poMsg','Add sizes, positive order quantities and at least one item.',true);return}store.pos.push(p);persist();refreshAll();message('poMsg','Purchase order saved successfully. Duplicate save is now disabled.');$('savePo').disabled=true};function refreshSaved(){$('savedPos').innerHTML=store.pos.slice().reverse().map(p=>'<tr><td>'+esc(p.date)+'</td><td>'+esc(p.buyer)+'</td><td>'+esc(p.style)+'</td><td>'+esc(p.colour)+'</td><td>'+esc(p.po)+'</td><td>'+p.qty.reduce((a,b)=>a+b,0).toLocaleString()+'</td><td>'+p.items.length+'</td></tr>').join('')||'<tr><td colspan="7">No purchase orders saved yet.</td></tr>'}function options(id,values,selected){const s=$(id),v=selected??s.value;s.innerHTML='<option value="">Select...</option>'+values.map(x=>'<option value="'+esc(x)+'">'+esc(x)+'</option>').join('');if(values.includes(v))s.value=v}function unique(arr){return [...new Set(arr)].sort()}function refreshMovement(){const b=$('mBuyer').value,s=$('mStyle').value,c=$('mColour').value,p=$('mPo').value;options('mBuyer',unique(store.pos.map(x=>x.buyer)),b);const a=store.pos.filter(x=>x.buyer===$('mBuyer').value);options('mStyle',unique(a.map(x=>x.style)),s);const z=a.filter(x=>x.style===$('mStyle').value);options('mColour',unique(z.map(x=>x.colour)),c);const w=z.filter(x=>x.colour===$('mColour').value);options('mPo',unique(w.map(x=>x.po)),p);activePo=w.find(x=>x.po===$('mPo').value)||null;options('mItem',activePo?activePo.items.map(x=>x.name):[]);renderMovementEditor()}['mBuyer','mStyle','mColour','mPo'].forEach(id=>$(id).onchange=()=>{if(id==='mBuyer'){['mStyle','mColour','mPo'].forEach(k=>$(k).value='')}if(id==='mStyle'){['mColour','mPo'].forEach(k=>$(k).value='')}if(id==='mColour')$('mPo').value='';refreshMovement()});$('mItem').onchange=renderMovementEditor;$('mDate').onchange=checkMoveDuplicate;$('mType').onchange=checkMoveDuplicate;function chosenItem(){return activePo?.items.find(x=>x.name===$('mItem').value)}function renderMovementEditor(){let item=chosenItem();$('mMode').value=item?(item.mode==='size'?'Size-wise':'Not size-wise'):'';if(!item){$('movementEditor').innerHTML='<p class="note">Select Buyer → Style → Colour → PO → Item to load the saved sizes.</p>';$('mTotal').textContent='0';checkMoveDuplicate();return}if(item.mode==='size'){$('movementEditor').innerHTML='<div class="tablewrap"><table><thead><tr><th>Size</th>'+activePo.sizes.map(x=>'<th>'+esc(x)+'</th>').join('')+'<th>Total</th></tr></thead><tbody><tr><th>Quantity</th>'+activePo.sizes.map((x,i)=>'<td><input data-mqty="'+i+'" type="number" min="0" step="1" placeholder="0"></td>').join('')+'<td id="movementSum">0</td></tr></tbody></table></div>'}else{$('movementEditor').innerHTML='<div style="max-width:250px"><label>Item quantity (not size-wise)</label><input data-mqty="0" type="number" min="0" step="1" placeholder="0"></div>'}document.querySelectorAll('[data-mqty]').forEach(x=>x.oninput=movementTotal);movementTotal();checkMoveDuplicate()}function movementValues(){return [...document.querySelectorAll('[data-mqty]')].map(x=>n(x.value.trim()||0))}function movementTotal(){const v=movementValues(),t=v.reduce((a,b)=>a+(b||0),0);$('mTotal').textContent=t.toLocaleString();if($('movementSum'))$('movementSum').textContent=t.toLocaleString()}function moveKey(m){return [m.poId,m.item,m.date,m.type].map(norm).join('|')}function proposedMove(){return {poId:activePo?.id,item:$('mItem').value,date:$('mDate').value,type:$('mType').value}}function checkMoveDuplicate(){lockMove=!!(activePo&&chosenItem()&&store.moves.some(m=>moveKey(m)===moveKey(proposedMove())));$('saveMovement').disabled=lockMove||!activePo||!chosenItem();message('mMsg',lockMove?'A report for this PO + Item + Date + Type already exists. Duplicate save blocked.':'')}function clearMovement(){document.querySelectorAll('[data-mqty]').forEach(x=>x.value='');movementTotal()}$('clearMovement').onclick=clearMovement;$('saveMovement').onclick=()=>{const item=chosenItem(),m=proposedMove();if(!activePo||!item||!m.date){message('mMsg','Select an existing PO, item and reporting date.',true);return}if(store.moves.some(x=>moveKey(x)===moveKey(m))){checkMoveDuplicate();return}let v=movementValues();if(!v.length||v.some(x=>x===null)||v.every(x=>x===0)){message('mMsg','Enter at least one positive whole-number quantity.',true);return}m.values=v;m.id=String(Date.now())+Math.random();store.moves.push(m);persist();renderTransactions();searchHistory();checkMoveDuplicate();message('mMsg','Received / Delivered report saved. Duplicate save is blocked.');};
-function searchHistory(){let filters={date:$('hDate').value,buyer:norm($('hBuyer').value),style:norm($('hStyle').value),colour:norm($('hColour').value),po:norm($('hPo').value)};let matches=store.pos.filter(p=>['buyer','style','colour','po'].every(k=>!filters[k]||norm(p[k]).includes(filters[k]))&&(!filters.date||store.moves.some(m=>m.poId===p.id&&m.date===filters.date)));$('historyMatches').innerHTML=matches.map(p=>'<tr><td>'+esc(p.buyer)+'</td><td>'+esc(p.style)+'</td><td>'+esc(p.colour)+'</td><td>'+esc(p.po)+'</td><td>'+store.moves.filter(m=>m.poId===p.id).length+'</td><td><button class="btn light" data-open="'+esc(p.id)+'">View report</button></td></tr>').join('')||'<tr><td colspan="6">No matching saved purchase orders.</td></tr>';document.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>{selectedHistory=b.dataset.open;renderHistory()});if(selectedHistory&&!matches.some(p=>p.id===selectedHistory)){$('reportBody').innerHTML='<p class="muted">Select a matching PO to view its report.</p>';selectedHistory=null}}$('searchHistory').onclick=searchHistory;$('resetHistory').onclick=()=>{['hDate','hBuyer','hStyle','hColour','hPo'].forEach(x=>$(x).value='');searchHistory()};$('printReport').onclick=()=>{if(!selectedHistory){alert('Select a PO report first.');return}window.print()};function renderHistory(){let p=store.pos.find(x=>x.id===selectedHistory);if(!p)return;const headers=p.sizes.map(esc),order=p.qty,total=a=>a.reduce((x,y)=>x+y,0),fmt=a=>a.map(v=>'<td>'+Number(v).toLocaleString()+'</td>').join('');let out='<div class="reportTitle"><h2>Trims & Accessories · PO Item Movement Report</h2><b>Buyer:</b> '+esc(p.buyer)+' &nbsp; <b>Style:</b> '+esc(p.style)+' &nbsp; <b>Colour:</b> '+esc(p.colour)+' &nbsp; <b>PO:</b> '+esc(p.po)+'<br><span class="mini">Order date: '+esc(p.date)+'</span></div>';for(let item of p.items){let moves=store.moves.filter(m=>m.poId===p.id&&m.item===item.name).sort((a,b)=>a.date.localeCompare(b.date)||a.type.localeCompare(b.type));let sizewise=item.mode==='size',h=sizewise?headers:['Overall'];let oq=sizewise?order:[total(order)],zero=()=>h.map(()=>0);let rec=zero(),del=zero();out+='<h2 style="margin-top:22px">Item: '+esc(item.name)+' <span class="muted">('+(sizewise?'Size-wise':'Not size-wise')+')</span></h2><div class="tablewrap"><table><thead><tr><th>Date</th><th>Type</th>'+h.map(x=>'<th>'+x+'</th>').join('')+'<th>Total</th></tr></thead><tbody><tr><td>'+esc(p.date)+'</td><td><b>Order Quantity</b></td>'+fmt(oq)+'<td><b>'+total(oq).toLocaleString()+'</b></td></tr>';for(let m of moves){let arr=m.values;out+='<tr><td>'+esc(m.date)+'</td><td>'+esc(m.type)+'</td>'+fmt(arr)+'<td>'+total(arr).toLocaleString()+'</td></tr>';arr.forEach((v,i)=>{if(m.type==='Received')rec[i]+=v;else del[i]+=v})}const row=(label,arr,cls='')=>'<tr class="'+cls+'"><td></td><td>'+label+'</td>'+fmt(arr)+'<td>'+total(arr).toLocaleString()+'</td></tr>';out+=row('Total Received',rec,'subtotal')+row('Total Delivered',del,'subtotal')+row('Available Stock (Received - Delivered)',rec.map((v,i)=>v-del[i]),'subtotal')+row('Order Balance (Order - Delivered)',oq.map((v,i)=>v-del[i]),'subtotal')+'</tbody></table></div>'}out+='<p class="muted">Balance definitions: Available Stock = Received − Delivered; Order Balance = Order Quantity − Delivered. Negative values indicate over-delivery or a stock discrepancy.</p>';$('reportBody').innerHTML=out}function renderTransactions(){const date=$('txDate').value,q=norm($('txSearch').value),type=$('txType').value;const all=store.moves.map(m=>({m,p:store.pos.find(p=>p.id===m.poId)})).filter(x=>x.p).filter(({m,p})=>(!date||m.date===date)&&(!type||m.type===type)&&(!q||[p.buyer,p.style,p.colour,p.po,m.item].some(v=>norm(v).includes(q)))).sort((a,b)=>b.m.date.localeCompare(a.m.date));$('txRows').innerHTML=all.map(({m,p})=>{const item=p.items.find(x=>x.name===m.item),labels=item?.mode==='size'?p.sizes:['Overall'];return '<tr><td>'+esc(m.date)+'</td><td>'+esc(m.type)+'</td><td>'+esc(p.buyer)+'</td><td>'+esc(p.style)+'</td><td>'+esc(p.colour)+'</td><td>'+esc(p.po)+'</td><td>'+esc(m.item)+'</td><td>'+m.values.map((v,i)=>esc(labels[i]||'')+': '+Number(v).toLocaleString()).join(' | ')+'</td><td><b>'+m.values.reduce((a,b)=>a+b,0).toLocaleString()+'</b></td></tr>'}).join('')||'<tr><td colspan="9">No matching received or delivered records.</td></tr>'}['txDate','txSearch','txType'].forEach(id=>$(id).addEventListener('input',renderTransactions));$('txClear').onclick=()=>{['txDate','txSearch','txType'].forEach(id=>$(id).value='');renderTransactions()};function refreshAll(){suggestions();refreshSaved();refreshMovement();searchHistory();renderTransactions();updatePoLock()}refreshAll();
-</script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Trims & Accessories Management</title>
+
+<style>
+:root {
+    font-family: "Segoe UI", Arial, sans-serif;
+    color: #1a2d46;
+    background: #f3f6fb;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+}
+
+button, input, select {
+    font: inherit;
+}
+
+button {
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+input, select {
+    width: 100%;
+    padding: 11px;
+    border: 1px solid #cdd9e8;
+    border-radius: 8px;
+    background: white;
+}
+
+input:focus, select:focus, button:focus-visible {
+    outline: 2px solid #5a93ff;
+}
+
+label {
+    display: block;
+    font-size: 12px;
+    font-weight: 700;
+    color: #52647c;
+    margin-bottom: 6px;
+}
+
+h1 {
+    font-size: 24px;
+    margin: 0 0 10px;
+}
+
+h2 {
+    font-size: 18px;
+    margin: 0 0 15px;
+}
+
+p {
+    line-height: 1.5;
+}
+
+.muted {
+    color: #78889d;
+    font-size: 13px;
+}
+
+.field {
+    margin-bottom: 15px;
+}
+
+.btn {
+    background: #3569e9;
+    color: white;
+    border: 0;
+    border-radius: 8px;
+    padding: 11px 17px;
+    font-weight: 700;
+}
+
+.btn:hover:not(:disabled) {
+    background: #2355ce;
+}
+
+.light {
+    background: white;
+    color: #315a9e;
+    border: 1px solid #cfdbeb;
+}
+
+.danger {
+    background: #fff0ee;
+    color: #a63b31;
+    border: 1px solid #f2c4be;
+}
+
+.auth {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: linear-gradient(135deg, #142747, #315bb6);
+}
+
+.authbox {
+    width: min(440px, 100%);
+    background: white;
+    padding: 32px;
+    border-radius: 17px;
+}
+
+.authbox h1 {
+    margin-bottom: 8px;
+}
+
+.authview {
+    display: none;
+}
+
+.authview.active {
+    display: block;
+}
+
+.authactions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 15px;
+}
+
+.authactions button {
+    flex: 1;
+}
+
+.message {
+    margin-top: 14px;
+    font-size: 13px;
+    min-height: 20px;
+}
+
+.error {
+    color: #b53b38;
+}
+
+.success {
+    color: #117b55;
+}
+
+.note {
+    background: #edf4ff;
+    color: #375d91;
+    padding: 12px;
+    border-radius: 9px;
+    font-size: 12px;
+    margin: 12px 0;
+}
+
+.warning {
+    background: #fff3d8;
+    color: #775200;
+    border: 1px solid #f2d48a;
+    padding: 12px;
+    border-radius: 9px;
+    font-size: 13px;
+    margin-bottom: 18px;
+}
+
+.shell {
+    display: none;
+    min-height: 100vh;
+}
+
+.sidebar {
+    width: 255px;
+    background: #142741;
+    color: #c9d7ed;
+    padding: 24px 14px;
+    flex-shrink: 0;
+}
+
+.brand {
+    font-size: 19px;
+    font-weight: 800;
+    color: white;
+    margin: 6px 8px 28px;
+}
+
+.nav {
+    width: 100%;
+    padding: 13px 11px;
+    border: 0;
+    border-radius: 9px;
+    text-align: left;
+    background: none;
+    color: #c6d6ed;
+    margin: 3px 0;
+}
+
+.nav.active, .nav:hover {
+    background: #304d78;
+    color: white;
+}
+
+.main {
+    min-width: 0;
+    flex: 1;
+}
+
+.top {
+    background: white;
+    border-bottom: 1px solid #e2e8f1;
+    padding: 17px 25px;
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    align-items: center;
+}
+
+.content {
+    max-width: 1450px;
+    padding: 25px;
+    margin: auto;
+}
+
+.panel {
+    background: white;
+    border: 1px solid #e1e8f1;
+    border-radius: 13px;
+    padding: 21px;
+    margin-bottom: 18px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 13px;
+}
+
+.grid4 {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 13px;
+}
+
+.row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.tab {
+    display: none;
+}
+
+.tab.active {
+    display: block;
+}
+
+.tablewrap {
+    overflow-x: auto;
+}
+
+table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13px;
+}
+
+th, td {
+    padding: 10px;
+    border: 1px solid #e0e7f0;
+    text-align: left;
+    white-space: nowrap;
+}
+
+th {
+    background: #eef3fc;
+    color: #405574;
+}
+
+td input {
+    min-width: 78px;
+    padding: 8px;
+}
+
+.sizeinput {
+    width: 90px;
+}
+
+.subtotal {
+    background: #eaf2ff;
+    font-weight: 800;
+}
+
+.pill {
+    background: #e7f7ed;
+    color: #127b50;
+    border-radius: 30px;
+    padding: 7px 12px;
+    font-size: 12px;
+}
+
+.reportTitle {
+    background: #eaf1ff;
+    padding: 15px;
+    border-radius: 9px;
+    margin: 12px 0;
+}
+
+@media(max-width:1000px) {
+    .grid {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .grid4 {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .sidebar {
+        width: 205px;
+    }
+}
+
+@media(max-width:680px) {
+    .shell {
+        flex-direction: column;
+    }
+
+    .sidebar {
+        width: 100%;
+        padding: 12px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+
+    .brand {
+        width: 100%;
+    }
+
+    .nav {
+        width: auto;
+        padding: 9px;
+        font-size: 12px;
+    }
+
+    .content {
+        padding: 12px;
+    }
+
+    .grid, .grid4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media print {
+    .sidebar, .top, .no-print, .filters, .auth,
+    .warning {
+        display: none !important;
+    }
+
+    .shell, .main, .content {
+        display: block !important;
+    }
+
+    .tab {
+        display: none !important;
+    }
+
+    #calc {
+        display: block !important;
+    }
+
+    .panel {
+        border: 0;
+        padding: 0;
+    }
+
+    table {
+        font-size: 9px;
+    }
+
+    th, td {
+        padding: 5px;
+        white-space: normal;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<!-- AUTHENTICATION -->
+
+<div class="auth" id="auth">
+
+<div class="authbox">
+
+<h1>Trims & Accessories</h1>
+<p class="muted">Management & Reporting System</p>
+
+<!-- LOGIN -->
+
+<div id="loginView" class="authview active">
+
+<h2>Sign In</h2>
+
+<div class="field">
+<label>Email Address</label>
+<input id="loginEmail" type="email"
+placeholder="Enter registered email"
+autocomplete="username">
+</div>
+
+<div class="field">
+<label>Password</label>
+<input id="loginPassword" type="password"
+placeholder="Enter password"
+autocomplete="current-password">
+</div>
+
+<button class="btn" id="loginButton">
+Login
+</button>
+
+<div class="authactions">
+<button class="btn light" id="showRegister">
+Create Account
+</button>
+
+<button class="btn light" id="showForgot">
+Forgot Password
+</button>
+</div>
+
+<p id="loginMessage" class="message" role="status"></p>
+
+</div>
+
+<!-- REGISTRATION -->
+
+<div id="registerView" class="authview">
+
+<h2>Create Account</h2>
+
+<div class="field">
+<label>Full Name</label>
+<input id="registerName" autocomplete="name">
+</div>
+
+<div class="field">
+<label>Employee / User ID</label>
+<input id="registerEmployeeId"
+placeholder="Example: FIN001">
+</div>
+
+<div class="field">
+<label>Email Address</label>
+<input id="registerEmail" type="email"
+autocomplete="email">
+</div>
+
+<div class="field">
+<label>Password</label>
+<input id="registerPassword" type="password"
+autocomplete="new-password">
+</div>
+
+<div class="field">
+<label>Confirm Password</label>
+<input id="registerConfirm" type="password"
+autocomplete="new-password">
+</div>
+
+<button class="btn" id="registerButton">
+Submit Registration
+</button>
+
+<button class="btn light" id="backLogin1">
+Back to Login
+</button>
+
+<p id="registerMessage" class="message" role="status"></p>
+
+<div class="note">
+New accounts require Administrator approval before
+accessing the application.
+</div>
+
+</div>
+
+<!-- PASSWORD RECOVERY -->
+
+<div id="forgotView" class="authview">
+
+<h2>Forgot Password</h2>
+
+<p class="muted">
+Password recovery requires Administrator approval.
+</p>
+
+<div class="field">
+<label>Registered Email</label>
+<input id="recoveryEmail" type="email">
+</div>
+
+<button class="btn" id="recoveryButton">
+Password Recovery Status
+</button>
+
+<button class="btn light" id="backLogin2">
+Back to Login
+</button>
+
+<p id="recoveryMessage" class="message" role="status"></p>
+
+</div>
+
+</div>
+</div>
+
+<!-- APPLICATION -->
+
+<div class="shell" id="shell">
+
+<aside class="sidebar">
+
+<div class="brand">
+▦ Trims & Accessories
+</div>
+
+<button class="nav active" data-page="po">
+▤ Purchase Order
+</button>
+
+<button class="nav" data-page="movement">
+⇄ Received & Delivered
+</button>
+
+<button class="nav" data-page="history">
+▥ Report History
+</button>
+
+<button class="nav" data-page="calc">
+∑ Calculated Quantity
+</button>
+
+<button class="nav" id="logoutButton">
+↩ Logout
+</button>
+
+</aside>
+
+<div class="main">
+
+<header class="top">
+
+<b id="pageTitle">Purchase Order</b>
+
+<div class="row">
+<span class="pill" id="userRole"></span>
+<span id="userName"></span>
+</div>
+
+</header>
+
+<div class="content">
+
+<div class="warning">
+<strong>Development mode:</strong>
+Authentication uses Appwrite Cloud.
+Purchase Order and Received/Delivered records in this
+version are local browser demonstration records.
+They are not synchronized with Appwrite.
+Do not enter confidential or production data.
+</div>
+
+<!-- PURCHASE ORDER -->
+
+<section class="tab active" id="po">
+
+<h1>Trims & Accessories Purchase Order</h1>
+
+<p class="muted">
+Enter Purchase Order details and size-wise quantities.
+</p>
+
+<div class="panel">
+
+<h2>Order Information</h2>
+
+<div class="grid">
+
+<div>
+<label>Order Date</label>
+<input id="poDate" type="date">
+</div>
+
+<div>
+<label>Buyer</label>
+<input id="buyer" list="buyers">
+</div>
+
+<div>
+<label>Style</label>
+<input id="style" list="styles">
+</div>
+
+<div>
+<label>Colour</label>
+<input id="colour" list="colours">
+</div>
+
+<div>
+<label>PO Number</label>
+<input id="ponum" list="ponums">
+</div>
+
+</div>
+
+<datalist id="buyers"></datalist>
+<datalist id="styles"></datalist>
+<datalist id="colours"></datalist>
+<datalist id="ponums"></datalist>
+
+<h2 style="margin-top:25px">
+Size-wise Order Quantity
+</h2>
+
+<p class="muted">
+Enter up to 12 size names manually.
+</p>
+
+<div class="tablewrap">
+
+<table>
+
+<thead>
+<tr>
+<th>Field</th>
+<th colspan="12">Sizes</th>
+<th>Total</th>
+</tr>
+</thead>
+
+<tbody>
+
+<tr id="sizeLabels">
+<th>Size</th>
+</tr>
+
+<tr id="sizeQty">
+<th>Order Qty</th>
+</tr>
+
+</tbody>
+
+</table>
+
+</div>
+
+<p>
+<strong>
+Total Order Quantity:
+<span id="poTotal">0</span>
+</strong>
+</p>
+
+<h2>Trims / Accessories Items</h2>
+
+<div class="row no-print">
+
+<input id="itemName"
+list="itemNames"
+placeholder="Enter item name"
+style="flex:2;min-width:180px">
+
+<datalist id="itemNames"></datalist>
+
+<select id="itemMode" style="flex:1;min-width:150px">
+<option value="size">Size-wise</option>
+<option value="flat">Not Size-wise</option>
+</select>
+
+<button class="btn light" id="addItem">
++ Add Item
+</button>
+
+</div>
+
+<div class="tablewrap">
+
+<table>
+
+<thead>
+<tr>
+<th>Item Name</th>
+<th>Mode</th>
+<th>Action</th>
+</tr>
+</thead>
+
+<tbody id="itemRows"></tbody>
+
+</table>
+
+</div>
+
+<div class="row no-print" style="margin-top:20px">
+
+<button class="btn" id="savePo">
+Save Purchase Order
+</button>
+
+<button class="btn light" id="newPo">
+New / Clear
+</button>
+
+</div>
+
+<p id="poMsg" class="message" role="status"></p>
+
+</div>
+
+<div class="panel">
+
+<h2>Previously Saved Purchase Orders</h2>
+
+<div class="tablewrap">
+
+<table>
+
+<thead>
+<tr>
+<th>Date</th>
+<th>Buyer</th>
+<th>Style</th>
+<th>Colour</th>
+<th>PO</th>
+<th>Total Order Qty</th>
+<th>Items</th>
+</tr>
+</thead>
+
+<tbody id="savedPos"></tbody>
+
+</table>
+
+</div>
+
+</div>
+
+</section>
+
+<!-- RECEIVED & DELIVERED -->
+
+<section class="tab" id="movement">
+
+<h1>Received & Delivered Reporting</h1>
+
+<p class="muted">
+Select previously saved Purchase Order information.
+</p>
+
+<div class="panel">
+
+<h2>Select Purchase Order</h2>
+
+<div class="grid4">
+
+<div>
+<label>Buyer</label>
+<select id="mBuyer"></select>
+</div>
+
+<div>
+<label>Style</label>
+<select id="mStyle"></select>
+</div>
+
+<div>
+<label>Colour</label>
+<select id="mColour"></select>
+</div>
+
+<div>
+<label>PO</label>
+<select id="mPo"></select>
+</div>
+
+</div>
+
+<div class="grid4" style="margin-top:20px">
+
+<div>
+<label>Reporting Date</label>
+<input id="mDate" type="date">
+</div>
+
+<div>
+<label>Transaction Type</label>
+<select id="mType">
+<option>Received</option>
+<option>Delivered</option>
+</select>
+</div>
+
+<div>
+<label>Item Name</label>
+<select id="mItem"></select>
+</div>
+
+<div>
+<label>Item Mode</label>
+<input id="mMode" readonly>
+</div>
+
+</div>
+
+<div id="movementEditor" style="margin-top:20px"></div>
+
+<p>
+<strong>
+Total Quantity:
+<span id="mTotal">0</span>
+</strong>
+</p>
+
+<div class="row no-print">
+
+<button class="btn" id="saveMovement">
+Save Report
+</button>
+
+<button class="btn light" id="clearMovement">
+Clear Quantities
+</button>
+
+</div>
+
+<p id="mMsg" class="message" role="status"></p>
+
+</div>
+
+</section>
+
+<!-- REPORT HISTORY -->
+
+<section class="tab" id="history">
+
+<h1>Received & Delivered Report History</h1>
+
+<div class="panel">
+
+<div class="grid4">
+
+<div>
+<label>Date</label>
+<input id="txDate" type="date">
+</div>
+
+<div>
+<label>Search</label>
+<input id="txSearch"
+placeholder="Buyer / Style / PO / Item">
+</div>
+
+<div>
+<label>Transaction Type</label>
+<select id="txType">
+<option value="">All</option>
+<option>Received</option>
+<option>Delivered</option>
+</select>
+</div>
+
+<div style="align-self:end">
+<button class="btn light" id="txClear">
+Clear Filters
+</button>
+</div>
+
+</div>
+
+<div class="tablewrap" style="margin-top:20px">
+
+<table>
+
+<thead>
+<tr>
+<th>Date</th>
+<th>Type</th>
+<th>Buyer</th>
+<th>Style</th>
+<th>Colour</th>
+<th>PO</th>
+<th>Item</th>
+<th>Size-wise Quantities</th>
+<th>Total</th>
+</tr>
+</thead>
+
+<tbody id="txRows"></tbody>
+
+</table>
+
+</div>
+
+</div>
+
+</section>
+
+<!-- CALCULATED QUANTITY -->
+
+<section class="tab" id="calc">
+
+<h1>Calculated Quantity</h1>
+
+<p class="muted">
+Search and select a Purchase Order to generate its
+item-wise quantity report.
+</p>
+
+<div class="panel filters">
+
+<div class="grid">
+
+<div>
+<label>Report Date</label>
+<input id="hDate" type="date">
+</div>
+
+<div>
+<label>Buyer</label>
+<input id="hBuyer" list="buyers">
+</div>
+
+<div>
+<label>Style</label>
+<input id="hStyle" list="styles">
+</div>
+
+<div>
+<label>Colour</label>
+<input id="hColour" list="colours">
+</div>
+
+<div>
+<label>PO</label>
+<input id="hPo" list="ponums">
+</div>
+
+</div>
+
+<div class="row" style="margin-top:20px">
+
+<button class="btn" id="searchHistory">
+Search
+</button>
+
+<button class="btn light" id="resetHistory">
+Clear Filters
+</button>
+
+<button class="btn light" id="printReport">
+Print / Save PDF
+</button>
+
+</div>
+
+<div class="tablewrap" style="margin-top:20px">
+
+<table>
+
+<thead>
+<tr>
+<th>Buyer</th>
+<th>Style</th>
+<th>Colour</th>
+<th>PO</th>
+<th>Transactions</th>
+<th>Action</th>
+</tr>
+</thead>
+
+<tbody id="historyMatches"></tbody>
+
+</table>
+
+</div>
+
+</div>
+
+<div class="panel" id="printArea">
+
+<div id="reportBody">
+<p class="muted">
+Select a Purchase Order to display the report.
+</p>
+</div>
+
+</div>
+
+</section>
+
+</div>
+</div>
+</div>
+
+<script>
+
+/* ============================================
+   APPWRITE CONFIGURATION
+============================================ */
+
+const APPWRITE_ENDPOINT =
+    "https://sgp.cloud.appwrite.io/v1";
+
+const APPWRITE_PROJECT =
+    "6b2a2312001da9ae6b8c";
+
+/*
+Appwrite REST authentication is used here.
+
+No server API key is included.
+
+This version requires a registered website hostname
+in Appwrite for browser authentication.
+*/
+
+async function appwriteRequest(path, method = "GET", body = null) {
+
+    const options = {
+        method,
+        credentials: "include",
+        headers: {
+            "X-Appwrite-Project": APPWRITE_PROJECT,
+            "Content-Type": "application/json"
+        }
+    };
+
+    if (body !== null) {
+        options.body = JSON.stringify(body);
+    }
+
+    const response = await fetch(
+        APPWRITE_ENDPOINT + path,
+        options
+    );
+
+    let result = {};
+
+    try {
+        result = await response.json();
+    } catch (error) {
+        result = {};
+    }
+
+    if (!response.ok) {
+        throw new Error(
+            result.message ||
+            "Appwrite request failed: " + response.status
+        );
+    }
+
+    return result;
+}
+
+/* ============================================
+   HELPERS
+============================================ */
+
+const $ = id => document.getElementById(id);
+
+const norm = value =>
+    String(value || "").trim().toLowerCase();
+
+const esc = value =>
+    String(value ?? "").replace(
+        /[&<>"']/g,
+        character => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[character]
+    );
+
+const number = value => {
+    const result = Number(value);
+
+    if (
+        !Number.isFinite(result) ||
+        result < 0 ||
+        !Number.isInteger(result) ||
+        result > 1000000000
+    ) {
+        return null;
+    }
+
+    return result;
+};
+
+const today = () =>
+    new Date().toLocaleDateString("en-CA");
+
+function showMessage(id, text, error = false) {
+
+    const element = $(id);
+
+    element.textContent = text;
+
+    element.className =
+        "message " + (error ? "error" : "success");
+}
+
+function showAuthView(name) {
+
+    document.querySelectorAll(".authview")
+        .forEach(element => {
+            element.classList.remove("active");
+        });
+
+    $(name).classList.add("active");
+}
+
+/* ============================================
+   AUTHENTICATION
+============================================ */
+
+let currentUser = null;
+let currentRole = null;
+
+function getRole(user) {
+
+    const labels = Array.isArray(user.labels)
+        ? user.labels
+        : [];
+
+    if (labels.includes("admin")) {
+        return "admin";
+    }
+
+    if (labels.includes("reporter")) {
+        return "reporter";
+    }
+
+    if (labels.includes("viewer")) {
+        return "viewer";
+    }
+
+    return "pending";
+}
+
+async function getCurrentUser() {
+
+    return await appwriteRequest("/account");
+}
+
+function showApplication(user, role) {
+
+    currentUser = user;
+    currentRole = role;
+
+    $("auth").style.display = "none";
+    $("shell").style.display = "flex";
+
+    $("userName").textContent =
+        user.name || user.email;
+
+    $("userRole").textContent =
+        role.toUpperCase();
+
+    applyRolePermissions();
+
+    page("po");
+
+    refreshAll();
+}
+
+function showLoginScreen() {
+
+    currentUser = null;
+    currentRole = null;
+
+    $("shell").style.display = "none";
+    $("auth").style.display = "grid";
+
+    $("loginPassword").value = "";
+
+    showAuthView("loginView");
+}
+
+async function verifyAccess() {
+
+    const user = await getCurrentUser();
+
+    const role = getRole(user);
+
+    if (role === "pending") {
+
+        showLoginScreen();
+
+        showMessage(
+            "loginMessage",
+            "Your account is pending Administrator approval.",
+            true
+        );
+
+        return false;
+    }
+
+    showApplication(user, role);
+
+    return true;
+}
+
+$("loginButton").addEventListener(
+    "click",
+    async () => {
+
+        const email =
+            $("loginEmail").value.trim();
+
+        const password =
+            $("loginPassword").value;
+
+        if (!email || !password) {
+
+            showMessage(
+                "loginMessage",
+                "Enter email and password.",
+                true
+            );
+
+            return;
+        }
+
+        $("loginButton").disabled = true;
+
+        try {
+
+            await appwriteRequest(
+                "/account/sessions/email",
+                "POST",
+                {
+                    email,
+                    password
+                }
+            );
+
+            await verifyAccess();
+
+        } catch (error) {
+
+            showMessage(
+                "loginMessage",
+                error.message,
+                true
+            );
+        } finally {
+
+            $("loginButton").disabled = false;
+        }
+    }
+);
+
+/* ============================================
+   REGISTRATION
+============================================ */
+
+$("showRegister").onclick = () =>
+    showAuthView("registerView");
+
+$("backLogin1").onclick = () =>
+    showAuthView("loginView");
+
+$("registerButton").onclick = async () => {
+
+    const name =
+        $("registerName").value.trim();
+
+    const employeeId =
+        $("registerEmployeeId").value.trim();
+
+    const email =
+        $("registerEmail").value.trim();
+
+    const password =
+        $("registerPassword").value;
+
+    const confirm =
+        $("registerConfirm").value;
+
+    if (
+        !name ||
+        !employeeId ||
+        !email ||
+        !password
+    ) {
+
+        showMessage(
+            "registerMessage",
+            "Complete all registration fields.",
+            true
+        );
+
+        return;
+    }
+
+    if (password !== confirm) {
+
+        showMessage(
+            "registerMessage",
+            "Passwords do not match.",
+            true
+        );
+
+        return;
+    }
+
+    if (password.length < 12) {
+
+        showMessage(
+            "registerMessage",
+            "Use a password of at least 12 characters.",
+            true
+        );
+
+        return;
+    }
+
+    $("registerButton").disabled = true;
+
+    try {
+
+        /*
+        Create an Appwrite account.
+
+        The employee ID is temporarily included
+        in the account name.
+
+        Production user profiles will be stored
+        in users_profile through a secure backend.
+        */
+
+        await appwriteRequest(
+            "/account",
+            "POST",
+            {
+                userId: "unique()",
+                email,
+                password,
+                name: name + " (" + employeeId + ")"
+            }
+        );
+
+        showMessage(
+            "registerMessage",
+            "Account created. Contact your Administrator for approval. You cannot access operational data until an approved role is assigned."
+        );
+
+        $("registerPassword").value = "";
+        $("registerConfirm").value = "";
+
+    } catch (error) {
+
+        showMessage(
+            "registerMessage",
+            error.message,
+            true
+        );
+
+    } finally {
+
+        $("registerButton").disabled = false;
+    }
+};
+
+/* ============================================
+   PASSWORD RECOVERY
+============================================ */
+
+$("showForgot").onclick = () =>
+    showAuthView("forgotView");
+
+$("backLogin2").onclick = () =>
+    showAuthView("loginView");
+
+$("recoveryButton").onclick = () => {
+
+    const email =
+        $("recoveryEmail").value.trim();
+
+    if (!email) {
+
+        showMessage(
+            "recoveryMessage",
+            "Enter your registered email.",
+            true
+        );
+
+        return;
+    }
+
+    /*
+    Password recovery is deliberately not
+    initiated from the browser.
+
+    The requested workflow requires Admin approval.
+    A secure backend must create and approve requests
+    before issuing recovery instructions.
+    */
+
+    showMessage(
+        "recoveryMessage",
+        "Administrator-approved password recovery is not active yet. Please contact your Administrator.",
+        true
+    );
+};
+
+/* ============================================
+   LOGOUT
+============================================ */
+
+$("logoutButton").onclick = async () => {
+
+    try {
+
+        await appwriteRequest(
+            "/account/sessions/current",
+            "DELETE"
+        );
+
+        showLoginScreen();
+
+    } catch (error) {
+
+        alert(
+            "Logout failed: " + error.message
+        );
+    }
+};
+
+/* ============================================
+   ROLE PERMISSIONS
+============================================ */
+
+function applyRolePermissions() {
+
+    const canEdit =
+        currentRole === "admin" ||
+        currentRole === "reporter";
+
+    const editableIds = [
+        "savePo",
+        "newPo",
+        "addItem",
+        "saveMovement",
+        "clearMovement"
+    ];
+
+    editableIds.forEach(id => {
+        $(id).disabled = !canEdit;
+    });
+
+    /*
+    This is only an interface restriction.
+
+    Production role enforcement must happen
+    in Appwrite Functions / backend permissions.
+    */
+}
+
+/* ============================================
+   LOCAL DEMONSTRATION DATA
+============================================ */
+
+const KEY = "trims_accessories_demo_v1";
+
+let store = {
+    pos: [],
+    moves: []
+};
+
+let items = [];
+let activePo = null;
+let selectedHistory = null;
+
+try {
+
+    const saved = localStorage.getItem(KEY);
+
+    if (saved) {
+
+        const parsed = JSON.parse(saved);
+
+        if (
+            Array.isArray(parsed.pos) &&
+            Array.isArray(parsed.moves)
+        ) {
+            store = parsed;
+        }
+    }
+
+} catch (error) {
+
+    store = {
+        pos: [],
+        moves: []
+    };
+}
+
+function persist() {
+
+    /*
+    DEMO STORAGE ONLY.
+    NOT APPWRITE CLOUD STORAGE.
+    */
+
+    localStorage.setItem(
+        KEY,
+        JSON.stringify(store)
+    );
+}
+
+/* ============================================
+   NAVIGATION
+============================================ */
+
+function page(name) {
+
+    document.querySelectorAll(".tab")
+        .forEach(element => {
+
+            element.classList.toggle(
+                "active",
+                element.id === name
+            );
+        });
+
+    document.querySelectorAll("[data-page]")
+        .forEach(element => {
+
+            element.classList.toggle(
+                "active",
+                element.dataset.page === name
+            );
+        });
+
+    const titles = {
+        po: "Purchase Order",
+        movement: "Received & Delivered Reporting",
+        history: "Report History",
+        calc: "Calculated Quantity"
+    };
+
+    $("pageTitle").textContent = titles[name];
+
+    if (name === "movement") {
+        refreshMovement();
+    }
+
+    if (name === "history") {
+        renderTransactions();
+    }
+
+    if (name === "calc") {
+        searchHistory();
+    }
+}
+
+document.querySelectorAll("[data-page]")
+    .forEach(button => {
+
+        button.onclick = () =>
+            page(button.dataset.page);
+    });
+
+/* ============================================
+   PURCHASE ORDER SIZES
+============================================ */
+
+$("poDate").value = today();
+$("mDate").value = today();
+
+for (let i = 0; i < 12; i++) {
+
+    const sizeCell =
+        document.createElement("td");
+
+    const qtyCell =
+        document.createElement("td");
+
+    sizeCell.innerHTML =
+        '<input class="sizeinput" data-size="' +
+        i +
+        '" placeholder="Size ' +
+        (i + 1) +
+        '">';
+
+    qtyCell.innerHTML =
+        '<input class="sizeinput" data-qty="' +
+        i +
+        '" type="number" min="0" step="1">';
+
+    $("sizeLabels").appendChild(sizeCell);
+
+    $("sizeQty").appendChild(qtyCell);
+}
+
+$("sizeLabels").insertAdjacentHTML(
+    "beforeend",
+    "<td>12 Max</td>"
+);
+
+$("sizeQty").insertAdjacentHTML(
+    "beforeend",
+    '<td id="inlineTotal">0</td>'
+);
+
+const sizeEls = () =>
+    [...document.querySelectorAll("[data-size]")];
+
+const qtyEls = () =>
+    [...document.querySelectorAll("[data-qty]")];
+
+function totalPo() {
+
+    let total = 0;
+
+    qtyEls().forEach(element => {
+
+        total += number(element.value) || 0;
+    });
+
+    $("poTotal").textContent =
+        total.toLocaleString();
+
+    $("inlineTotal").textContent =
+        total.toLocaleString();
+}
+
+qtyEls().forEach(element => {
+
+    element.addEventListener(
+        "input",
+        totalPo
+    );
+});
+
+/* ============================================
+   PURCHASE ORDER ITEMS
+============================================ */
+
+function renderItems() {
+
+    $("itemRows").innerHTML =
+        items.map((item, index) => {
+
+            return `
+                <tr>
+                    <td>${esc(item.name)}</td>
+                    <td>
+                        ${
+                            item.mode === "size"
+                            ? "Size-wise"
+                            : "Not Size-wise"
+                        }
+                    </td>
+                    <td>
+                        <button
+                            class="btn danger"
+                            data-remove="${index}">
+                            Remove
+                        </button>
+                    </td>
+                </tr>
+            `;
+
+        }).join("");
+
+    document.querySelectorAll("[data-remove]")
+        .forEach(button => {
+
+            button.onclick = () => {
+
+                items.splice(
+                    Number(button.dataset.remove),
+                    1
+                );
+
+                renderItems();
+            };
+        });
+}
+
+$("addItem").onclick = () => {
+
+    if (currentRole === "viewer") return;
+
+    const name =
+        $("itemName").value.trim();
+
+    const mode =
+        $("itemMode").value;
+
+    if (!name) {
+
+        showMessage(
+            "poMsg",
+            "Enter item name.",
+            true
+        );
+
+        return;
+    }
+
+    if (
+        items.some(
+            item => norm(item.name) === norm(name)
+        )
+    ) {
+
+        showMessage(
+            "poMsg",
+            "This item already exists.",
+            true
+        );
+
+        return;
+    }
+
+    items.push({
+        name,
+        mode
+    });
+
+    $("itemName").value = "";
+
+    renderItems();
+};
+
+/* ============================================
+   SUGGESTIONS
+============================================ */
+
+function suggestions() {
+
+    const fields = [
+        ["buyers", "buyer"],
+        ["styles", "style"],
+        ["colours", "colour"],
+        ["ponums", "po"]
+    ];
+
+    fields.forEach(([id, field]) => {
+
+        const values = [
+            ...new Set(
+                store.pos.map(p => p[field])
+            )
+        ];
+
+        $(id).innerHTML =
+            values.map(value =>
+                `<option value="${esc(value)}"></option>`
+            ).join("");
+    });
+
+    const names = [
+        ...new Set(
+            store.pos.flatMap(
+                p => p.items.map(i => i.name)
+            )
+        )
+    ];
+
+    $("itemNames").innerHTML =
+        names.map(name =>
+            `<option value="${esc(name)}"></option>`
+        ).join("");
+}
+
+/* ============================================
+   DUPLICATE PO CHECK
+============================================ */
+
+function poKey(p) {
+
+    return [
+        p.buyer,
+        p.style,
+        p.colour,
+        p.po
+    ].map(norm).join("|");
+}
+
+function findPo() {
+
+    const candidate = {
+        buyer: $("buyer").value,
+        style: $("style").value,
+        colour: $("colour").value,
+        po: $("ponum").value
+    };
+
+    return store.pos.find(
+        p => poKey(p) === poKey(candidate)
+    );
+}
+
+function updatePoLock() {
+
+    const duplicate = Boolean(findPo());
+
+    $("savePo").disabled =
+        duplicate ||
+        currentRole === "viewer";
+
+    if (duplicate) {
+
+        showMessage(
+            "poMsg",
+            "Duplicate Purchase Order. Saving blocked.",
+            true
+        );
+    }
+}
+
+[
+    "buyer",
+    "style",
+    "colour",
+    "ponum"
+].forEach(id => {
+
+    $(id).addEventListener(
+        "input",
+        updatePoLock
+    );
+});
+
+/* ============================================
+   SAVE PURCHASE ORDER
+============================================ */
+
+$("savePo").onclick = () => {
+
+    if (
+        currentRole !== "admin" &&
+        currentRole !== "reporter"
+    ) return;
+
+    if (findPo()) {
+
+        updatePoLock();
+        return;
+    }
+
+    const p = {
+
+        id: crypto.randomUUID(),
+
+        date: $("poDate").value,
+
+        buyer: $("buyer").value.trim(),
+
+        style: $("style").value.trim(),
+
+        colour: $("colour").value.trim(),
+
+        po: $("ponum").value.trim(),
+
+        sizes: [],
+
+        qty: [],
+
+        items: items.map(item => ({
+            ...item
+        }))
+    };
+
+    if (
+        !p.date ||
+        !p.buyer ||
+        !p.style ||
+        !p.colour ||
+        !p.po
+    ) {
+
+        showMessage(
+            "poMsg",
+            "Complete all Purchase Order information.",
+            true
+        );
+
+        return;
+    }
+
+    const seen = new Set();
+
+    for (let i = 0; i < 12; i++) {
+
+        const size =
+            sizeEls()[i].value.trim();
+
+        const raw =
+            qtyEls()[i].value.trim();
+
+        if (!size && raw) {
+
+            showMessage(
+                "poMsg",
+                "Enter a size name for every quantity.",
+                true
+            );
+
+            return;
+        }
+
+        if (size) {
+
+            if (seen.has(norm(size))) {
+
+                showMessage(
+                    "poMsg",
+                    "Duplicate size: " + size,
+                    true
+                );
+
+                return;
+            }
+
+            seen.add(norm(size));
+
+            const qty = number(raw || 0);
+
+            if (qty === null) {
+
+                showMessage(
+                    "poMsg",
+                    "Invalid order quantity.",
+                    true
+                );
+
+                return;
+            }
+
+            p.sizes.push(size);
+            p.qty.push(qty);
+        }
+    }
+
+    const total =
+        p.qty.reduce((a, b) => a + b, 0);
+
+    if (
+        !p.sizes.length ||
+        total <= 0 ||
+        !p.items.length
+    ) {
+
+        showMessage(
+            "poMsg",
+            "Enter sizes, order quantities and items.",
+            true
+        );
+
+        return;
+    }
+
+    store.pos.push(p);
+
+    persist();
+
+    refreshAll();
+
+    showMessage(
+        "poMsg",
+        "Saved in local demonstration storage only."
+    );
+
+    $("savePo").disabled = true;
+};
+
+/* ============================================
+   NEW PURCHASE ORDER
+============================================ */
+
+$("newPo").onclick = () => {
+
+    $("poDate").value = today();
+
+    [
+        "buyer",
+        "style",
+        "colour",
+        "ponum",
+        "itemName"
+    ].forEach(id => {
+        $(id).value = "";
+    });
+
+    sizeEls().forEach(e => e.value = "");
+    qtyEls().forEach(e => e.value = "");
+
+    items = [];
+
+    renderItems();
+    totalPo();
+    updatePoLock();
+};
+
+/* ============================================
+   SAVED PURCHASE ORDERS
+============================================ */
+
+function refreshSaved() {
+
+    $("savedPos").innerHTML =
+        store.pos.slice().reverse()
+        .map(p => {
+
+            const total =
+                p.qty.reduce((a, b) => a + b, 0);
+
+            return `
+                <tr>
+                    <td>${esc(p.date)}</td>
+                    <td>${esc(p.buyer)}</td>
+                    <td>${esc(p.style)}</td>
+                    <td>${esc(p.colour)}</td>
+                    <td>${esc(p.po)}</td>
+                    <td>${total.toLocaleString()}</td>
+                    <td>${p.items.length}</td>
+                </tr>
+            `;
+
+        }).join("") ||
+        '<tr><td colspan="7">No records</td></tr>';
+}
+
+/* ============================================
+   RECEIVED / DELIVERED SELECTION
+============================================ */
+
+function unique(values) {
+
+    return [...new Set(values)].sort();
+}
+
+function setOptions(id, values, selected) {
+
+    const element = $(id);
+
+    const previous =
+        selected === undefined
+        ? element.value
+        : selected;
+
+    element.innerHTML =
+        '<option value="">Select...</option>' +
+        values.map(value =>
+            `<option value="${esc(value)}">${esc(value)}</option>`
+        ).join("");
+
+    if (values.includes(previous)) {
+        element.value = previous;
+    }
+}
+
+function refreshMovement() {
+
+    const buyer = $("mBuyer").value;
+    const style = $("mStyle").value;
+    const colour = $("mColour").value;
+    const po = $("mPo").value;
+
+    setOptions(
+        "mBuyer",
+        unique(store.pos.map(p => p.buyer)),
+        buyer
+    );
+
+    const a = store.pos.filter(
+        p => p.buyer === $("mBuyer").value
+    );
+
+    setOptions(
+        "mStyle",
+        unique(a.map(p => p.style)),
+        style
+    );
+
+    const b = a.filter(
+        p => p.style === $("mStyle").value
+    );
+
+    setOptions(
+        "mColour",
+        unique(b.map(p => p.colour)),
+        colour
+    );
+
+    const c = b.filter(
+        p => p.colour === $("mColour").value
+    );
+
+    setOptions(
+        "mPo",
+        unique(c.map(p => p.po)),
+        po
+    );
+
+    activePo = c.find(
+        p => p.po === $("mPo").value
+    ) || null;
+
+    setOptions(
+        "mItem",
+        activePo
+            ? activePo.items.map(i => i.name)
+            : []
+    );
+
+    renderMovementEditor();
+}
+
+[
+    "mBuyer",
+    "mStyle",
+    "mColour",
+    "mPo"
+].forEach(id => {
+
+    $(id).onchange = () => {
+
+        if (id === "mBuyer") {
+
+            ["mStyle", "mColour", "mPo"]
+                .forEach(k => $(k).value = "");
+        }
+
+        if (id === "mStyle") {
+
+            ["mColour", "mPo"]
+                .forEach(k => $(k).value = "");
+        }
+
+        if (id === "mColour") {
+            $("mPo").value = "";
+        }
+
+        refreshMovement();
+    };
+});
+
+function chosenItem() {
+
+    return activePo?.items.find(
+        i => i.name === $("mItem").value
+    );
+}
+
+$("mItem").onchange = renderMovementEditor;
+
+/* ============================================
+   MOVEMENT QUANTITY EDITOR
+============================================ */
+
+function renderMovementEditor() {
+
+    const item = chosenItem();
+
+    $("mMode").value =
+        item
+        ? item.mode === "size"
+            ? "Size-wise"
+            : "Not Size-wise"
+        : "";
+
+    if (!item) {
+
+        $("movementEditor").innerHTML =
+            '<p class="note">Select an existing PO and item.</p>';
+
+        $("mTotal").textContent = "0";
+
+        checkMoveDuplicate();
+
+        return;
+    }
+
+    if (item.mode === "size") {
+
+        $("movementEditor").innerHTML = `
+            <div class="tablewrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Size</th>
+                    ${
+                        activePo.sizes.map(
+                            s => `<th>${esc(s)}</th>`
+                        ).join("")
+                    }
+                    <th>Total</th>
+                </tr>
+                </thead>
+
+                <tbody>
+                <tr>
+                    <th>Quantity</th>
+                    ${
+                        activePo.sizes.map(
+                            (s, i) =>
+                            `<td>
+                                <input
+                                    data-mqty="${i}"
+                                    type="number"
+                                    min="0"
+                                    step="1">
+                            </td>`
+                        ).join("")
+                    }
+                    <td id="movementSum">0</td>
+                </tr>
+                </tbody>
+            </table>
+            </div>
+        `;
+
+    } else {
+
+        $("movementEditor").innerHTML = `
+            <div style="max-width:250px">
+                <label>Item Quantity</label>
+                <input
+                    data-mqty="0"
+                    type="number"
+                    min="0"
+                    step="1">
+            </div>
+        `;
+    }
+
+    document.querySelectorAll("[data-mqty]")
+        .forEach(element => {
+
+            element.oninput = movementTotal;
+        });
+
+    movementTotal();
+
+    checkMoveDuplicate();
+}
+
+function movementValues() {
+
+    return [
+        ...document.querySelectorAll("[data-mqty]")
+    ].map(element =>
+        number(element.value.trim() || 0)
+    );
+}
+
+function movementTotal() {
+
+    const values = movementValues();
+
+    const total =
+        values.reduce(
+            (a, b) => a + (b || 0),
+            0
+        );
+
+    $("mTotal").textContent =
+        total.toLocaleString();
+
+    if ($("movementSum")) {
+
+        $("movementSum").textContent =
+            total.toLocaleString();
+    }
+}
+
+/* ============================================
+   MOVEMENT DUPLICATE CHECK
+============================================ */
+
+function moveKey(m) {
+
+    return [
+        m.poId,
+        m.item,
+        m.date,
+        m.type
+    ].map(norm).join("|");
+}
+
+function proposedMove() {
+
+    return {
+        poId: activePo?.id,
+        item: $("mItem").value,
+        date: $("mDate").value,
+        type: $("mType").value
+    };
+}
+
+function checkMoveDuplicate() {
+
+    const item = chosenItem();
+
+    const duplicate =
+        activePo &&
+        item &&
+        store.moves.some(
+            m => moveKey(m) === moveKey(proposedMove())
+        );
+
+    $("saveMovement").disabled =
+        Boolean(duplicate) ||
+        !activePo ||
+        !item ||
+        currentRole === "viewer";
+
+    if (duplicate) {
+
+        showMessage(
+            "mMsg",
+            "Duplicate transaction. Saving blocked.",
+            true
+        );
+    }
+}
+
+$("mDate").onchange = checkMoveDuplicate;
+$("mType").onchange = checkMoveDuplicate;
+
+$("clearMovement").onclick = () => {
+
+    document.querySelectorAll("[data-mqty]")
+        .forEach(e => e.value = "");
+
+    movementTotal();
+};
+
+/* ============================================
+   SAVE MOVEMENT
+============================================ */
+
+$("saveMovement").onclick = () => {
+
+    if (
+        currentRole !== "admin" &&
+        currentRole !== "reporter"
+    ) return;
+
+    const item = chosenItem();
+
+    const movement = proposedMove();
+
+    if (
+        !activePo ||
+        !item ||
+        !movement.date
+    ) {
+
+        showMessage(
+            "mMsg",
+            "Select PO, item and date.",
+            true
+        );
+
+        return;
+    }
+
+    if (
+        store.moves.some(
+            m => moveKey(m) === moveKey(movement)
+        )
+    ) {
+
+        checkMoveDuplicate();
+        return;
+    }
+
+    const values = movementValues();
+
+    if (
+        !values.length ||
+        values.some(v => v === null) ||
+        values.every(v => v === 0)
+    ) {
+
+        showMessage(
+            "mMsg",
+            "Enter valid positive quantities.",
+            true
+        );
+
+        return;
+    }
+
+    movement.values = values;
+
+    movement.id = crypto.randomUUID();
+
+    store.moves.push(movement);
+
+    persist();
+
+    renderTransactions();
+
+    searchHistory();
+
+    checkMoveDuplicate();
+
+    showMessage(
+        "mMsg",
+        "Saved in local demonstration storage only."
+    );
+};
+
+/* ============================================
+   REPORT HISTORY
+============================================ */
+
+function renderTransactions() {
+
+    const date = $("txDate").value;
+
+    const query = norm($("txSearch").value);
+
+    const type = $("txType").value;
+
+    const records = store.moves.map(m => ({
+        m,
+        p: store.pos.find(p => p.id === m.poId)
+    }))
+    .filter(x => x.p)
+    .filter(({m, p}) => {
+
+        return (
+            (!date || m.date === date) &&
+            (!type || m.type === type) &&
+            (
+                !query ||
+                [
+                    p.buyer,
+                    p.style,
+                    p.colour,
+                    p.po,
+                    m.item
+                ].some(v => norm(v).includes(query))
+            )
+        );
+    })
+    .sort((a, b) =>
+        b.m.date.localeCompare(a.m.date)
+    );
+
+    $("txRows").innerHTML =
+        records.map(({m, p}) => {
+
+            const item = p.items.find(
+                i => i.name === m.item
+            );
+
+            const labels =
+                item?.mode === "size"
+                ? p.sizes
+                : ["Overall"];
+
+            const quantities =
+                m.values.map((v, i) =>
+                    esc(labels[i] || "") +
+                    ": " +
+                    Number(v).toLocaleString()
+                ).join(" | ");
+
+            const total =
+                m.values.reduce(
+                    (a, b) => a + b,
+                    0
+                );
+
+            return `
+                <tr>
+                    <td>${esc(m.date)}</td>
+                    <td>${esc(m.type)}</td>
+                    <td>${esc(p.buyer)}</td>
+                    <td>${esc(p.style)}</td>
+                    <td>${esc(p.colour)}</td>
+                    <td>${esc(p.po)}</td>
+                    <td>${esc(m.item)}</td>
+                    <td>${quantities}</td>
+                    <td>${total.toLocaleString()}</td>
+                </tr>
+            `;
+
+        }).join("") ||
+        '<tr><td colspan="9">No records found.</td></tr>';
+}
+
+["txDate", "txSearch", "txType"]
+    .forEach(id => {
+
+        $(id).addEventListener(
+            "input",
+            renderTransactions
+        );
+    });
+
+$("txClear").onclick = () => {
+
+    ["txDate", "txSearch", "txType"]
+        .forEach(id => $(id).value = "");
+
+    renderTransactions();
+};
+
+/* ============================================
+   CALCULATED QUANTITY SEARCH
+============================================ */
+
+function searchHistory() {
+
+    const filters = {
+
+        date: $("hDate").value,
+
+        buyer: norm($("hBuyer").value),
+
+        style: norm($("hStyle").value),
+
+        colour: norm($("hColour").value),
+
+        po: norm($("hPo").value)
+    };
+
+    const matches = store.pos.filter(p => {
+
+        const fieldsMatch =
+            ["buyer", "style", "colour", "po"]
+            .every(key =>
+                !filters[key] ||
+                norm(p[key]).includes(filters[key])
+            );
+
+        const dateMatch =
+            !filters.date ||
+            store.moves.some(
+                m =>
+                    m.poId === p.id &&
+                    m.date === filters.date
+            );
+
+        return fieldsMatch && dateMatch;
+    });
+
+    $("historyMatches").innerHTML =
+        matches.map(p => {
+
+            const count =
+                store.moves.filter(
+                    m => m.poId === p.id
+                ).length;
+
+            return `
+                <tr>
+                    <td>${esc(p.buyer)}</td>
+                    <td>${esc(p.style)}</td>
+                    <td>${esc(p.colour)}</td>
+                    <td>${esc(p.po)}</td>
+                    <td>${count}</td>
+                    <td>
+                        <button
+                            class="btn light"
+                            data-open="${esc(p.id)}">
+                            View Report
+                        </button>
+                    </td>
+                </tr>
+            `;
+
+        }).join("") ||
+        '<tr><td colspan="6">No matching records.</td></tr>';
+
+    document.querySelectorAll("[data-open]")
+        .forEach(button => {
+
+            button.onclick = () => {
+
+                selectedHistory =
+                    button.dataset.open;
+
+                renderHistory();
+            };
+        });
+}
+
+$("searchHistory").onclick = searchHistory;
+
+$("resetHistory").onclick = () => {
+
+    [
+        "hDate",
+        "hBuyer",
+        "hStyle",
+        "hColour",
+        "hPo"
+    ].forEach(id => $(id).value = "");
+
+    searchHistory();
+};
+
+/* ============================================
+   CALCULATED QUANTITY REPORT
+============================================ */
+
+function renderHistory() {
+
+    const p = store.pos.find(
+        x => x.id === selectedHistory
+    );
+
+    if (!p) return;
+
+    const total = values =>
+        values.reduce((a, b) => a + b, 0);
+
+    const cells = values =>
+        values.map(v =>
+            `<td>${Number(v).toLocaleString()}</td>`
+        ).join("");
+
+    let output = `
+        <div class="reportTitle">
+
+        <h2>
+        Trims & Accessories Item Movement Report
+        </h2>
+
+        <b>Buyer:</b> ${esc(p.buyer)}
+        &nbsp;
+        <b>Style:</b> ${esc(p.style)}
+        &nbsp;
+        <b>Colour:</b> ${esc(p.colour)}
+        &nbsp;
+        <b>PO:</b> ${esc(p.po)}
+
+        <br>
+
+        <span class="muted">
+        Order Date: ${esc(p.date)}
+        </span>
+
+        </div>
+    `;
+
+    for (const item of p.items) {
+
+        const moves = store.moves
+            .filter(m =>
+                m.poId === p.id &&
+                m.item === item.name
+            )
+            .sort((a, b) =>
+                a.date.localeCompare(b.date)
+            );
+
+        const sizewise =
+            item.mode === "size";
+
+        const headers =
+            sizewise
+            ? p.sizes
+            : ["Overall"];
+
+        const order =
+            sizewise
+            ? p.qty
+            : [total(p.qty)];
+
+        const received =
+            headers.map(() => 0);
+
+        const delivered =
+            headers.map(() => 0);
+
+        output += `
+            <h2 style="margin-top:25px">
+            Item: ${esc(item.name)}
+            </h2>
+
+            <div class="tablewrap">
+
+            <table>
+
+            <thead>
+            <tr>
+                <th>Date</th>
+                <th>Type</th>
+
+                ${
+                    headers.map(
+                        h => `<th>${esc(h)}</th>`
+                    ).join("")
+                }
+
+                <th>Total</th>
+            </tr>
+            </thead>
+
+            <tbody>
+
+            <tr>
+                <td>${esc(p.date)}</td>
+                <td><b>Order Quantity</b></td>
+                ${cells(order)}
+                <td><b>${total(order).toLocaleString()}</b></td>
+            </tr>
+        `;
+
+        for (const movement of moves) {
+
+            const values = movement.values;
+
+            output += `
+                <tr>
+                    <td>${esc(movement.date)}</td>
+                    <td>${esc(movement.type)}</td>
+                    ${cells(values)}
+                    <td>${total(values).toLocaleString()}</td>
+                </tr>
+            `;
+
+            values.forEach((value, index) => {
+
+                if (movement.type === "Received") {
+
+                    received[index] += value;
+
+                } else {
+
+                    delivered[index] += value;
+                }
+            });
+        }
+
+        const reportRow = (label, values) => `
+            <tr class="subtotal">
+                <td></td>
+                <td>${label}</td>
+                ${cells(values)}
+                <td>${total(values).toLocaleString()}</td>
+            </tr>
+        `;
+
+        const availableStock =
+            received.map(
+                (v, i) => v - delivered[i]
+            );
+
+        const orderBalance =
+            order.map(
+                (v, i) => v - delivered[i]
+            );
+
+        output += reportRow(
+            "Total Received",
+            received
+        );
+
+        output += reportRow(
+            "Total Delivered",
+            delivered
+        );
+
+        output += reportRow(
+            "Available Stock",
+            availableStock
+        );
+
+        output += reportRow(
+            "Order Balance",
+            orderBalance
+        );
+
+        output += `
+            </tbody>
+            </table>
+            </div>
+        `;
+    }
+
+    output += `
+        <p class="muted">
+        Available Stock = Received - Delivered<br>
+        Order Balance = Order Quantity - Delivered
+        </p>
+    `;
+
+    $("reportBody").innerHTML = output;
+}
+
+/* ============================================
+   PDF
+============================================ */
+
+$("printReport").onclick = () => {
+
+    if (!selectedHistory) {
+
+        alert("Select a Purchase Order first.");
+
+        return;
+    }
+
+    window.print();
+};
+
+/* ============================================
+   REFRESH
+============================================ */
+
+function refreshAll() {
+
+    suggestions();
+
+    refreshSaved();
+
+    refreshMovement();
+
+    renderTransactions();
+
+    searchHistory();
+
+    updatePoLock();
+}
+
+/* ============================================
+   INITIAL SESSION CHECK
+============================================ */
+
+async function initializeApp() {
+
+    try {
+
+        const user = await getCurrentUser();
+
+        const role = getRole(user);
+
+        if (role === "pending") {
+
+            showLoginScreen();
+
+            showMessage(
+                "loginMessage",
+                "Your account is pending Administrator approval.",
+                true
+            );
+
+            return;
+        }
+
+        showApplication(user, role);
+
+    } catch (error) {
+
+        showLoginScreen();
+    }
+}
+
+initializeApp();
+
+</script>
+
+</body>
+</html>
