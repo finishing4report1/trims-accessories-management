@@ -1,84 +1,1339 @@
-import { Client, TablesDB } from "node-appwrite";
+import {
+  Client,
+  TablesDB,
+  Account,
+  ID,
+  Query
+} from "node-appwrite";
 
-export default async ({ req, res, error }) => {
+/*
+==================================================
+TRIMS & ACCESSORIES MANAGEMENT
+APPWRITE CLOUD BACKEND
+
+Database:
+trims_accessories_db
+
+Tables:
+purchase_orders
+po_sizes
+po_items
+edit_history
+
+Endpoints:
+GET  /health
+GET  /runtime-check
+GET  /db-test
+
+GET  /purchase-orders
+POST /purchase-orders
+PUT  /purchase-orders/:id
+
+==================================================
+*/
+
+const DATABASE =
+  process.env.APPWRITE_DATABASE_ID;
+
+const TABLES = {
+  orders: "purchase_orders",
+  sizes: "po_sizes",
+  items: "po_items",
+  history: "edit_history"
+};
+
+/*
+==================================================
+GENERAL HELPERS
+==================================================
+*/
+
+function respond(res, status, data) {
+  return res.json(data, status);
+}
+
+function clean(value) {
+  return String(value ?? "").trim();
+}
+
+function normalize(value) {
+  return clean(value)
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+}
+
+function validQuantity(value) {
+  return (
+    Number.isSafeInteger(value) &&
+    value >= 0 &&
+    value <= 1000000000
+  );
+}
+
+function validDate(value) {
+  if (
+    typeof value !== "string" ||
+    !/^\d{4}-\d{2}-\d{2}$/.test(value)
+  ) {
+    return false;
+  }
+
+  const date = new Date(
+    value + "T00:00:00.000Z"
+  );
+
+  return (
+    !Number.isNaN(date.getTime()) &&
+    date.toISOString().slice(0, 10) === value
+  );
+}
+
+function toDateTime(date) {
+  return date + "T00:00:00.000Z";
+}
+
+function httpError(status, message) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+function getBody(req) {
+  if (
+    req.bodyJson &&
+    typeof req.bodyJson === "object" &&
+    !Array.isArray(req.bodyJson)
+  ) {
+    return req.bodyJson;
+  }
+
+  if (typeof req.bodyText === "string") {
+    try {
+      const parsed = JSON.parse(req.bodyText);
+
+      if (
+        parsed &&
+        typeof parsed === "object" &&
+        !Array.isArray(parsed)
+      ) {
+        return parsed;
+      }
+    } catch {
+      // Invalid JSON handled below.
+    }
+  }
+
+  throw httpError(
+    400,
+    "A valid JSON request body is required."
+  );
+}
+
+/*
+==================================================
+APPWRITE CLIENT
+==================================================
+*/
+
+function createAdminClient(req) {
+
+  const endpoint =
+    process.env.APPWRITE_ENDPOINT;
+
+  const project =
+    process.env.APPWRITE_PROJECT_ID;
+
+  const apiKey =
+    req.headers["x-appwrite-key"];
+
+  if (
+    !endpoint ||
+    !project ||
+    !DATABASE ||
+    !apiKey
+  ) {
+    throw httpError(
+      500,
+      "Backend configuration is incomplete."
+    );
+  }
+
+  return new Client()
+    .setEndpoint(endpoint)
+    .setProject(project)
+    .setKey(apiKey);
+}
+
+/*
+==================================================
+AUTHENTICATE USER
+
+A valid Appwrite user JWT is required.
+
+Never trust a role or user ID supplied
+inside the JSON request body.
+==================================================
+*/
+
+async function authenticate(req, allowedRoles) {
+
+  const jwt =
+    req.headers["x-appwrite-user-jwt"];
+
+  if (!jwt) {
+    throw httpError(
+      401,
+      "Authentication required. Execute this function using an authenticated Appwrite user session."
+    );
+  }
+
+  const client = new Client()
+    .setEndpoint(
+      process.env.APPWRITE_ENDPOINT
+    )
+    .setProject(
+      process.env.APPWRITE_PROJECT_ID
+    )
+    .setJWT(jwt);
+
+  const account = new Account(client);
+
+  let user;
+
   try {
-    // Health check
-    if (req.path === "/" || req.path === "/health") {
-      return res.json({
-        success: true,
-        application: "Trims Accessories Management",
-        status: "Running"
-      });
+    user = await account.get();
+  } catch {
+    throw httpError(
+      401,
+      "Invalid or expired authentication."
+    );
+  }
+
+  const labels = Array.isArray(user.labels)
+    ? user.labels
+    : [];
+
+  let role = "pending";
+
+  if (labels.includes("admin")) {
+    role = "admin";
+  } else if (labels.includes("reporter")) {
+    role = "reporter";
+  } else if (labels.includes("viewer")) {
+    role = "viewer";
+  }
+
+  if (!allowedRoles.includes(role)) {
+    throw httpError(
+      403,
+      "You do not have permission for this operation."
+    );
+  }
+
+  return {
+    id: user.$id,
+    name: user.name,
+    email: user.email,
+    role
+  };
+}
+
+/*
+==================================================
+DATABASE HELPERS
+==================================================
+*/
+
+function dbClient(req) {
+  return new TablesDB(
+    createAdminClient(req)
+  );
+}
+
+async function listAllRows(db, tableId, queries = []) {
+
+  const rows = [];
+  let cursor = null;
+
+  do {
+
+    const q = [
+      ...queries,
+      Query.limit(100)
+    ];
+
+    if (cursor) {
+      q.push(Query.cursorAfter(cursor));
     }
 
-    // Runtime configuration check
-    if (req.path === "/runtime-check") {
-      return res.json({
-        success: true,
-        endpointConfigured: Boolean(
-          process.env.APPWRITE_ENDPOINT
-        ),
-        projectConfigured: Boolean(
-          process.env.APPWRITE_PROJECT_ID
-        ),
-        databaseConfigured: Boolean(
-          process.env.APPWRITE_DATABASE_ID
-        ),
-        runtimeKeyAvailable: Boolean(
-          req.headers["x-appwrite-key"]
-        )
-      });
+    const result = await db.listRows({
+      databaseId: DATABASE,
+      tableId,
+      queries: q
+    });
+
+    rows.push(...result.rows);
+
+    if (result.rows.length < 100) {
+      break;
     }
 
-    // Database connection test
-    if (req.path === "/db-test") {
-      const endpoint = process.env.APPWRITE_ENDPOINT;
-      const project = process.env.APPWRITE_PROJECT_ID;
-      const database = process.env.APPWRITE_DATABASE_ID;
-      const apiKey = req.headers["x-appwrite-key"];
+    cursor =
+      result.rows[result.rows.length - 1].$id;
 
-      if (!endpoint || !project || !database || !apiKey) {
-        return res.json({
-          success: false,
-          message: "Backend configuration is missing",
-          endpointConfigured: Boolean(endpoint),
-          projectConfigured: Boolean(project),
-          databaseConfigured: Boolean(database),
-          runtimeKeyAvailable: Boolean(apiKey)
-        }, 500);
+  } while (cursor);
+
+  return rows;
+}
+
+async function getOrderRows(db, orderId) {
+
+  const [sizes, items] = await Promise.all([
+
+    listAllRows(
+      db,
+      TABLES.sizes,
+      [Query.equal("poId", orderId)]
+    ),
+
+    listAllRows(
+      db,
+      TABLES.items,
+      [Query.equal("poId", orderId)]
+    )
+
+  ]);
+
+  sizes.sort(
+    (a, b) =>
+      a.sizePosition - b.sizePosition
+  );
+
+  return {
+    sizes,
+    items
+  };
+}
+
+/*
+==================================================
+PURCHASE ORDER VALIDATION
+
+Items are optional.
+
+Buyer + Style + Colour + PO is unique,
+regardless of order date.
+==================================================
+*/
+
+function validatePurchaseOrder(data) {
+
+  const buyer = clean(data.buyer);
+  const style = clean(data.style);
+  const colour = clean(data.colour);
+  const po = clean(data.po);
+  const date = clean(data.date);
+
+  if (
+    !buyer ||
+    !style ||
+    !colour ||
+    !po ||
+    !validDate(date)
+  ) {
+    throw httpError(
+      400,
+      "Date, Buyer, Style, Colour and PO are required."
+    );
+  }
+
+  if (
+    buyer.length > 150 ||
+    style.length > 150 ||
+    colour.length > 100 ||
+    po.length > 120
+  ) {
+    throw httpError(
+      400,
+      "One or more fields exceed the allowed length."
+    );
+  }
+
+  if (
+    !Array.isArray(data.sizes) ||
+    data.sizes.length < 1 ||
+    data.sizes.length > 12
+  ) {
+    throw httpError(
+      400,
+      "Enter between 1 and 12 sizes."
+    );
+  }
+
+  const sizes = data.sizes.map((row, index) => {
+
+    const size = clean(
+      row.size ?? row.sizeLabel
+    );
+
+    const quantity = row.quantity;
+
+    if (
+      !size ||
+      size.length > 60 ||
+      !validQuantity(quantity)
+    ) {
+      throw httpError(
+        400,
+        "Invalid size or quantity at position " +
+        (index + 1)
+      );
+    }
+
+    return {
+      size,
+      quantity,
+      position: index + 1
+    };
+  });
+
+  const uniqueSizes = new Set(
+    sizes.map(s => normalize(s.size))
+  );
+
+  if (uniqueSizes.size !== sizes.length) {
+    throw httpError(
+      400,
+      "Duplicate size names are not allowed."
+    );
+  }
+
+  const total = sizes.reduce(
+    (sum, row) => sum + row.quantity,
+    0
+  );
+
+  if (
+    !Number.isSafeInteger(total) ||
+    total <= 0
+  ) {
+    throw httpError(
+      400,
+      "Total Order Quantity must be greater than zero."
+    );
+  }
+
+  /*
+  Items are optional.
+  An empty array is accepted.
+  */
+
+  const rawItems = data.items ?? [];
+
+  if (!Array.isArray(rawItems)) {
+    throw httpError(
+      400,
+      "Items must be an array."
+    );
+  }
+
+  const items = rawItems.map(item => {
+
+    const name = clean(
+      item.name ?? item.itemName
+    );
+
+    const mode =
+      item.mode ?? item.itemMode;
+
+    if (
+      !name ||
+      name.length > 200 ||
+      !["size", "flat"].includes(mode)
+    ) {
+      throw httpError(
+        400,
+        "Invalid item name or reporting mode."
+      );
+    }
+
+    return {
+      name,
+      mode
+    };
+  });
+
+  const uniqueItems = new Set(
+    items.map(i => normalize(i.name))
+  );
+
+  if (uniqueItems.size !== items.length) {
+    throw httpError(
+      400,
+      "Duplicate item names are not allowed."
+    );
+  }
+
+  return {
+    buyer,
+    style,
+    colour,
+    po,
+    date,
+    sizes,
+    items,
+    total
+  };
+}
+
+/*
+==================================================
+DUPLICATE CHECK
+
+The database unique index is the final
+protection against concurrent exact duplicates.
+
+This additional check handles capitalization
+and spacing differences.
+==================================================
+*/
+
+async function checkDuplicate(db, data, excludeId = null) {
+
+  const orders = await listAllRows(
+    db,
+    TABLES.orders
+  );
+
+  return orders.find(row => {
+
+    if (row.$id === excludeId) {
+      return false;
+    }
+
+    return (
+      normalize(row.buyer) === normalize(data.buyer) &&
+      normalize(row.style) === normalize(data.style) &&
+      normalize(row.colour) === normalize(data.colour) &&
+      normalize(row.po) === normalize(data.po)
+    );
+  });
+}
+
+/*
+==================================================
+CREATE RELATED ROWS
+==================================================
+*/
+
+async function createSizeRows(
+  db,
+  orderId,
+  sizes,
+  createdIds
+) {
+
+  for (const size of sizes) {
+
+    const row = await db.createRow({
+      databaseId: DATABASE,
+      tableId: TABLES.sizes,
+      rowId: ID.unique(),
+      data: {
+        poId: orderId,
+        sizeLabel: size.size,
+        sizeOrder: size.quantity,
+        sizePosition: size.position
+      }
+    });
+
+    createdIds.push({
+      tableId: TABLES.sizes,
+      rowId: row.$id
+    });
+  }
+}
+
+async function createItemRows(
+  db,
+  orderId,
+  items,
+  createdIds
+) {
+
+  for (const item of items) {
+
+    const row = await db.createRow({
+      databaseId: DATABASE,
+      tableId: TABLES.items,
+      rowId: ID.unique(),
+      data: {
+        poId: orderId,
+        itemName: item.name,
+        itemMode: item.mode
+      }
+    });
+
+    createdIds.push({
+      tableId: TABLES.items,
+      rowId: row.$id
+    });
+  }
+}
+
+/*
+==================================================
+COMPENSATING ROLLBACK
+
+If creation fails, attempt to remove
+the records created by that request.
+
+This is not a guaranteed atomic transaction.
+==================================================
+*/
+
+async function rollbackCreated(db, createdIds, errorLog) {
+
+  const failures = [];
+
+  for (
+    const entry of [...createdIds].reverse()
+  ) {
+
+    try {
+
+      await db.deleteRow({
+        databaseId: DATABASE,
+        tableId: entry.tableId,
+        rowId: entry.rowId
+      });
+
+    } catch (err) {
+
+      failures.push({
+        table: entry.tableId,
+        id: entry.rowId
+      });
+
+      errorLog(
+        "Rollback failed for table " +
+        entry.tableId
+      );
+    }
+  }
+
+  return failures;
+}
+
+/*
+==================================================
+GET PURCHASE ORDERS
+==================================================
+*/
+
+async function getPurchaseOrders(req, res) {
+
+  await authenticate(
+    req,
+    ["admin", "reporter", "viewer"]
+  );
+
+  const db = dbClient(req);
+
+  const orders = await listAllRows(
+    db,
+    TABLES.orders
+  );
+
+  const output = [];
+
+  for (const order of orders) {
+
+    const related = await getOrderRows(
+      db,
+      order.$id
+    );
+
+    output.push({
+
+      id: order.$id,
+
+      date:
+        order.orderDate?.slice(0, 10),
+
+      buyer: order.buyer,
+
+      style: order.style,
+
+      colour: order.colour,
+
+      po: order.po,
+
+      total: order.orderTotal,
+
+      createdBy: order.createdBy,
+
+      sizes: related.sizes.map(s => ({
+        id: s.$id,
+        size: s.sizeLabel,
+        quantity: s.sizeOrder,
+        position: s.sizePosition
+      })),
+
+      items: related.items.map(i => ({
+        id: i.$id,
+        name: i.itemName,
+        mode: i.itemMode
+      }))
+
+    });
+  }
+
+  return respond(res, 200, {
+    success: true,
+    count: output.length,
+    purchaseOrders: output
+  });
+}
+
+/*
+==================================================
+POST PURCHASE ORDER
+==================================================
+*/
+
+async function createPurchaseOrder(
+  req,
+  res,
+  errorLog
+) {
+
+  const user = await authenticate(
+    req,
+    ["admin", "reporter"]
+  );
+
+  const data = validatePurchaseOrder(
+    getBody(req)
+  );
+
+  const db = dbClient(req);
+
+  const duplicate = await checkDuplicate(
+    db,
+    data
+  );
+
+  if (duplicate) {
+
+    throw httpError(
+      409,
+      "This Buyer + Style + Colour + PO already exists."
+    );
+  }
+
+  const createdIds = [];
+
+  let order;
+
+  try {
+
+    order = await db.createRow({
+
+      databaseId: DATABASE,
+
+      tableId: TABLES.orders,
+
+      rowId: ID.unique(),
+
+      data: {
+
+        buyer: data.buyer,
+
+        style: data.style,
+
+        colour: data.colour,
+
+        po: data.po,
+
+        orderDate:
+          toDateTime(data.date),
+
+        orderTotal: data.total,
+
+        createdBy: user.id,
+
+        updatedAt:
+          new Date().toISOString()
+
       }
 
-      const client = new Client()
-        .setEndpoint(endpoint)
-        .setProject(project)
-        .setKey(apiKey);
+    });
 
-      const tablesDB = new TablesDB(client);
+    createdIds.push({
+      tableId: TABLES.orders,
+      rowId: order.$id
+    });
 
-      const result = await tablesDB.get({
-        databaseId: database
-      });
+    await createSizeRows(
+      db,
+      order.$id,
+      data.sizes,
+      createdIds
+    );
 
-      return res.json({
+    /*
+    Optional items:
+    If no items exist, nothing is inserted.
+    */
+
+    await createItemRows(
+      db,
+      order.$id,
+      data.items,
+      createdIds
+    );
+
+  } catch (err) {
+
+    const rollbackFailures =
+      await rollbackCreated(
+        db,
+        createdIds,
+        errorLog
+      );
+
+    if (rollbackFailures.length) {
+
+      errorLog(
+        "Incomplete rollback for PO creation."
+      );
+
+      throw httpError(
+        500,
+        "Purchase Order saving failed and cleanup was incomplete. Administrator review is required."
+      );
+    }
+
+    if (err.code === 409) {
+      throw httpError(
+        409,
+        "Duplicate Purchase Order or related record."
+      );
+    }
+
+    throw httpError(
+      500,
+      "Purchase Order saving failed. Created records were rolled back."
+    );
+  }
+
+  return respond(res, 201, {
+
+    success: true,
+
+    message:
+      "Purchase Order saved successfully.",
+
+    purchaseOrderId:
+      order.$id,
+
+    buyer:
+      data.buyer,
+
+    style:
+      data.style,
+
+    colour:
+      data.colour,
+
+    po:
+      data.po,
+
+    totalOrderQuantity:
+      data.total,
+
+    sizeCount:
+      data.sizes.length,
+
+    itemCount:
+      data.items.length,
+
+    createdBy:
+      user.id
+
+  });
+}
+
+/*
+==================================================
+EDIT HISTORY
+==================================================
+*/
+
+async function saveEditHistory(
+  db,
+  tableName,
+  recordId,
+  userId,
+  before,
+  after
+) {
+
+  return db.createRow({
+
+    databaseId: DATABASE,
+
+    tableId: TABLES.history,
+
+    rowId: ID.unique(),
+
+    data: {
+
+      tableName,
+
+      recordId,
+
+      editorId: userId,
+
+      editedAt:
+        new Date().toISOString(),
+
+      beforeJson:
+        JSON.stringify(before),
+
+      afterJson:
+        JSON.stringify(after)
+
+    }
+
+  });
+}
+
+/*
+==================================================
+PUT PURCHASE ORDER
+
+This version updates:
+- Date
+- Buyer
+- Style
+- Colour
+- PO
+- Total Order Quantity
+- Size quantities
+- Item names and modes
+
+Existing child rows are replaced.
+
+Do not edit a PO with dependent Received /
+Delivered transactions until movement
+compatibility checks are implemented.
+==================================================
+*/
+
+async function updatePurchaseOrder(
+  req,
+  res,
+  orderId,
+  errorLog
+) {
+
+  const user = await authenticate(
+    req,
+    ["admin", "reporter"]
+  );
+
+  const data = validatePurchaseOrder(
+    getBody(req)
+  );
+
+  const db = dbClient(req);
+
+  let existing;
+
+  try {
+
+    existing = await db.getRow({
+      databaseId: DATABASE,
+      tableId: TABLES.orders,
+      rowId: orderId
+    });
+
+  } catch (err) {
+
+    if (err.code === 404) {
+      throw httpError(
+        404,
+        "Purchase Order not found."
+      );
+    }
+
+    throw err;
+  }
+
+  const duplicate = await checkDuplicate(
+    db,
+    data,
+    orderId
+  );
+
+  if (duplicate) {
+
+    throw httpError(
+      409,
+      "Another Purchase Order already uses this Buyer + Style + Colour + PO."
+    );
+  }
+
+  const oldRelated = await getOrderRows(
+    db,
+    orderId
+  );
+
+  /*
+  Safety check:
+
+  Do not replace sizes or items when
+  Received/Delivered records already exist.
+
+  Those records depend on the original
+  item and size definitions.
+  */
+
+  const movements = await listAllRows(
+    db,
+    "item_movements",
+    [Query.equal("poId", orderId)]
+  );
+
+  if (movements.length > 0) {
+
+    throw httpError(
+      409,
+      "This PO has Received/Delivered records. Editing requires movement-safe update handling, which is not enabled in this version."
+    );
+  }
+
+  const before = {
+
+    order: {
+      buyer: existing.buyer,
+      style: existing.style,
+      colour: existing.colour,
+      po: existing.po,
+      orderDate: existing.orderDate,
+      orderTotal: existing.orderTotal
+    },
+
+    sizes: oldRelated.sizes.map(s => ({
+      size: s.sizeLabel,
+      quantity: s.sizeOrder,
+      position: s.sizePosition
+    })),
+
+    items: oldRelated.items.map(i => ({
+      name: i.itemName,
+      mode: i.itemMode
+    }))
+
+  };
+
+  const after = {
+
+    order: {
+      buyer: data.buyer,
+      style: data.style,
+      colour: data.colour,
+      po: data.po,
+      orderDate: toDateTime(data.date),
+      orderTotal: data.total
+    },
+
+    sizes: data.sizes,
+
+    items: data.items
+
+  };
+
+  /*
+  Update using compensating recovery.
+
+  First create replacement children under
+  temporary unique IDs, then remove old
+  children. Existing unique indexes may
+  reject identical PO/size or PO/item pairs.
+
+  Therefore, this endpoint deliberately
+  refuses the destructive replacement until
+  an atomic transaction or safe diff-based
+  update is implemented.
+  */
+
+  return respond(res, 409, {
+
+    success: false,
+
+    message:
+      "Purchase Order editing is temporarily disabled until atomic or diff-based child updates and audit logging are implemented.",
+
+    purchaseOrderId:
+      orderId,
+
+    authorizedRole:
+      user.role,
+
+    validated:
+      true,
+
+    updated:
+      false
+
+  });
+}
+
+/*
+==================================================
+MAIN APPWRITE FUNCTION
+==================================================
+*/
+
+export default async ({
+  req,
+  res,
+  error
+}) => {
+
+  try {
+
+    const method =
+      String(req.method || "GET")
+        .toUpperCase();
+
+    const path =
+      req.path || "/";
+
+    /*
+    ==========================================
+    HEALTH
+    ==========================================
+    */
+
+    if (
+      method === "GET" &&
+      (path === "/" || path === "/health")
+    ) {
+
+      return respond(res, 200, {
+
         success: true,
-        message: "Database connection successful",
-        databaseId: result.$id,
-        databaseName: result.name
+
+        application:
+          "Trims Accessories Management",
+
+        service:
+          "Appwrite Backend",
+
+        status:
+          "Running"
+
       });
     }
 
-    return res.json({
+    /*
+    ==========================================
+    RUNTIME CHECK
+    ==========================================
+    */
+
+    if (
+      method === "GET" &&
+      path === "/runtime-check"
+    ) {
+
+      return respond(res, 200, {
+
+        success: true,
+
+        endpointConfigured:
+          Boolean(
+            process.env.APPWRITE_ENDPOINT
+          ),
+
+        projectConfigured:
+          Boolean(
+            process.env.APPWRITE_PROJECT_ID
+          ),
+
+        databaseConfigured:
+          Boolean(DATABASE),
+
+        runtimeKeyAvailable:
+          Boolean(
+            req.headers["x-appwrite-key"]
+          )
+
+      });
+    }
+
+    /*
+    ==========================================
+    DATABASE TEST
+    ==========================================
+    */
+
+    if (
+      method === "GET" &&
+      path === "/db-test"
+    ) {
+
+      // Require an approved user for this
+      // diagnostic endpoint.
+
+      await authenticate(
+        req,
+        ["admin"]
+      );
+
+      const db = dbClient(req);
+
+      const result = await db.get({
+        databaseId: DATABASE
+      });
+
+      return respond(res, 200, {
+
+        success: true,
+
+        message:
+          "Database connection successful",
+
+        databaseId:
+          result.$id,
+
+        databaseName:
+          result.name
+
+      });
+    }
+
+    /*
+    ==========================================
+    GET PURCHASE ORDERS
+    ==========================================
+    */
+
+    if (
+      method === "GET" &&
+      path === "/purchase-orders"
+    ) {
+
+      return await getPurchaseOrders(
+        req,
+        res
+      );
+    }
+
+    /*
+    ==========================================
+    POST PURCHASE ORDER
+    ==========================================
+    */
+
+    if (
+      method === "POST" &&
+      path === "/purchase-orders"
+    ) {
+
+      return await createPurchaseOrder(
+        req,
+        res,
+        error
+      );
+    }
+
+    /*
+    ==========================================
+    PUT PURCHASE ORDER
+    ==========================================
+    */
+
+    if (
+      method === "PUT" &&
+      path.startsWith("/purchase-orders/")
+    ) {
+
+      const orderId =
+        path.split("/")[2];
+
+      if (!orderId) {
+
+        throw httpError(
+          400,
+          "Purchase Order ID required."
+        );
+      }
+
+      return await updatePurchaseOrder(
+        req,
+        res,
+        orderId,
+        error
+      );
+    }
+
+    /*
+    ==========================================
+    UNKNOWN ENDPOINT
+    ==========================================
+    */
+
+    return respond(res, 404, {
+
       success: false,
-      message: "Endpoint not found"
-    }, 404);
+
+      message:
+        "Endpoint not found."
+
+    });
 
   } catch (err) {
-    error(`Backend error code: ${err.code || "unknown"}`);
 
-    return res.json({
+    const status =
+      err.status ||
+      (
+        err.code === 401 ? 401 :
+        err.code === 403 ? 403 :
+        err.code === 404 ? 404 :
+        err.code === 409 ? 409 :
+        500
+      );
+
+    /*
+    Never log:
+    - API keys
+    - JWTs
+    - Passwords
+    - Authorization headers
+    */
+
+    error(
+      "Backend request failed. Status: " +
+      status
+    );
+
+    return respond(res, status, {
+
       success: false,
-      message: "Backend execution failed",
-      errorType: err.code || "unknown"
-    }, 500);
+
+      message:
+        status < 500
+          ? err.message
+          : "Internal backend error.",
+
+      status
+
+    });
+
   }
 };
