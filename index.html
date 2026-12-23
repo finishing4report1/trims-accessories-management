@@ -397,7 +397,7 @@ Enter Purchase Order details and size-wise quantities.
 
 <div>
 <label for="poDate">Order Date</label>
-<input id="poDate" type="date">
+<input id="poDate" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" autocomplete="off">
 </div>
 
 <div>
@@ -586,7 +586,7 @@ Received & Delivered transactions are saved to Appwrite Cloud. Select a saved Pu
 
 <div>
 <label for="mDate">Reporting Date</label>
-<input id="mDate" type="date">
+<input id="mDate" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" autocomplete="off">
 </div>
 
 <div>
@@ -652,7 +652,7 @@ Cloud-saved Received & Delivered transactions appear here.
 
 <div>
 <label for="txDate">Date</label>
-<input id="txDate" type="date">
+<input id="txDate" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" autocomplete="off">
 </div>
 
 <div>
@@ -718,7 +718,7 @@ its item-wise quantity report.
 
 <div>
 <label for="hDate">Report Date</label>
-<input id="hDate" type="date">
+<input id="hDate" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" autocomplete="off">
 </div>
 
 <div>
@@ -841,13 +841,47 @@ const number = value => {
   ) ? result : null;
 };
 
+function dateToISO(value){
+  const raw=String(value??"").trim();
+  if(!raw)return "";
+  const match=raw.match(/^(\d{2})[\/.-](\d{2})[\/.-](\d{4})$/);
+  if(!match)return "";
+  const day=Number(match[1]);
+  const month=Number(match[2]);
+  const year=Number(match[3]);
+  const date=new Date(Date.UTC(year,month-1,day));
+  if(date.getUTCFullYear()!==year || date.getUTCMonth()!==month-1 || date.getUTCDate()!==day)return "";
+  return [year,String(month).padStart(2,"0"),String(day).padStart(2,"0")].join("-");
+}
+
+function formatDate(value){
+  const raw=String(value??"").trim();
+  if(!raw)return "";
+  if(/^\d{2}\/\d{2}\/\d{4}$/.test(raw))return raw;
+  const match=raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(!match)return raw;
+  return match[3]+"/"+match[2]+"/"+match[1];
+}
+
 const today = () => {
   const d = new Date();
-  const local = new Date(
-    d.getTime() - d.getTimezoneOffset() * 60000
-  );
-  return local.toISOString().slice(0,10);
+  const local = new Date(d.getTime()-d.getTimezoneOffset()*60000);
+  return formatDate(local.toISOString().slice(0,10));
 };
+
+["poDate","mDate","txDate","hDate"].forEach(id=>{
+  const field=$(id);
+  field.addEventListener("input",()=>{
+    const digits=field.value.replace(/\D/g,"").slice(0,8);
+    if(digits.length>4){
+      field.value=digits.slice(0,2)+"/"+digits.slice(2,4)+"/"+digits.slice(4);
+    }else if(digits.length>2){
+      field.value=digits.slice(0,2)+"/"+digits.slice(2);
+    }else{
+      field.value=digits;
+    }
+  });
+});
 
 function showMessage(id,text,isError=false){
   const element=$(id);
@@ -1603,7 +1637,7 @@ $("savePo").onclick=async()=>{
   }
 
   const p={
-    date:$("poDate").value,
+    date:dateToISO($("poDate").value),
     buyer:$("buyer").value.trim(),
     style:$("style").value.trim(),
     colour:$("colour").value.trim(),
@@ -1793,7 +1827,7 @@ function refreshSaved(){
 
       return `
         <tr>
-          <td>${esc(p.date)}</td>
+          <td>${esc(formatDate(p.date))}</td>
           <td>${esc(p.buyer)}</td>
           <td>${esc(p.style)}</td>
           <td>${esc(p.colour)}</td>
@@ -2023,7 +2057,7 @@ function proposedMove(){
   return {
     poId:activePo?.id,
     item:$("mItem").value,
-    date:$("mDate").value,
+    date:dateToISO($("mDate").value),
     type:$("mType").value
   };
 }
@@ -2096,7 +2130,7 @@ $("saveMovement").onclick=async()=>{
 ============================================ */
 
 function renderTransactions(){
-  const date=$("txDate").value;
+  const date=dateToISO($("txDate").value);
   const query=norm($("txSearch").value);
   const type=$("txType").value;
 
@@ -2142,7 +2176,7 @@ function renderTransactions(){
 
     return `
       <tr>
-      <td>${esc(m.date)}</td>
+      <td>${esc(formatDate(m.date))}</td>
       <td>${esc(m.type)}</td>
       <td>${esc(p.buyer)}</td>
       <td>${esc(p.style)}</td>
@@ -2178,7 +2212,7 @@ $("txClear").onclick=()=>{
 
 function searchHistory(){
   const filters={
-    date:$("hDate").value,
+    date:dateToISO($("hDate").value),
     buyer:norm($("hBuyer").value),
     style:norm($("hStyle").value),
     colour:norm($("hColour").value),
@@ -2294,7 +2328,7 @@ function renderHistory(){
     <b>PO:</b> ${esc(p.po)}
     <br>
     <span class="muted">
-    Order Date: ${esc(p.date)}
+    Order Date: ${esc(formatDate(p.date))}
     </span>
     </div>
   `;
@@ -2359,7 +2393,7 @@ function renderHistory(){
 
       output+=`
         <tr>
-        <td>${esc(movement.date)}</td>
+        <td>${esc(formatDate(movement.date))}</td>
         <td>${esc(movement.type)}</td>
         ${cells(values)}
         <td>${total(values).toLocaleString()}</td>
