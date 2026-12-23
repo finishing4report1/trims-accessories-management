@@ -1,399 +1,226 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>Trims & Accessories Management</title>
 
 <style>
-:root {
-    font-family: "Segoe UI", Arial, sans-serif;
-    color: #1a2d46;
-    background: #f3f6fb;
+:root{
+  font-family:Segoe UI,Arial,sans-serif;
+  color:#1a2d46;
+  background:#f3f6fb
 }
-
-* {
-    box-sizing: border-box;
+*{box-sizing:border-box}
+body{margin:0}
+button,input,select{font:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+input,select{
+  width:100%;
+  padding:10px;
+  border:1px solid #cdd9e8;
+  border-radius:8px;
+  background:white
 }
-
-body {
-    margin: 0;
+button:focus-visible,input:focus-visible,select:focus-visible{
+  outline:2px solid #568cff
 }
-
-button, input, select {
-    font: inherit;
+label{
+  display:block;
+  font-size:12px;
+  font-weight:700;
+  color:#52647c;
+  margin-bottom:6px
 }
-
-button {
-    cursor: pointer;
+h1{font-size:24px;margin:0 0 10px}
+h2{font-size:18px;margin:0 0 15px}
+p{line-height:1.5}
+.muted{font-size:13px;color:#78889d}
+.field{margin-bottom:15px}
+.btn{
+  background:#3569e9;
+  color:white;
+  border:0;
+  border-radius:8px;
+  padding:11px 16px;
+  font-weight:700
 }
-
-button:disabled {
-    opacity: .5;
-    cursor: not-allowed;
+.btn:hover:not(:disabled){background:#2355ce}
+.light{
+  background:white;
+  color:#315a9e;
+  border:1px solid #cfdbeb
 }
-
-input, select {
-    width: 100%;
-    padding: 11px;
-    border: 1px solid #cdd9e8;
-    border-radius: 8px;
-    background: white;
+.danger{
+  background:#fff0ee;
+  color:#a63b31;
+  border:1px solid #f2c4be
 }
-
-input:focus, select:focus, button:focus-visible {
-    outline: 2px solid #5a93ff;
+.auth{
+  min-height:100vh;
+  display:grid;
+  place-items:center;
+  padding:20px;
+  background:linear-gradient(135deg,#142747,#315bb6)
 }
-
-label {
-    display: block;
-    font-size: 12px;
-    font-weight: 700;
-    color: #52647c;
-    margin-bottom: 6px;
+.authbox{
+  width:min(440px,100%);
+  background:white;
+  padding:30px;
+  border-radius:17px
 }
-
-h1 {
-    font-size: 24px;
-    margin: 0 0 10px;
+.authview{display:none}
+.authview.active{display:block}
+.authactions{
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap;
+  margin-top:15px
 }
-
-h2 {
-    font-size: 18px;
-    margin: 0 0 15px;
+.authactions button{flex:1}
+.message{margin-top:14px;font-size:13px;min-height:20px}
+.error{color:#b53b38}
+.success{color:#117b55}
+.note{
+  background:#edf4ff;
+  color:#375d91;
+  padding:12px;
+  border-radius:9px;
+  font-size:12px;
+  margin:12px 0
 }
-
-p {
-    line-height: 1.5;
+.warning{
+  background:#fff3d8;
+  color:#775200;
+  border:1px solid #f2d48a;
+  padding:12px;
+  border-radius:9px;
+  font-size:13px;
+  margin-bottom:18px
 }
-
-.muted {
-    color: #78889d;
-    font-size: 13px;
+.shell{display:none;min-height:100vh}
+.sidebar{
+  width:255px;
+  background:#142741;
+  color:#c9d7ed;
+  padding:24px 14px;
+  flex-shrink:0
 }
-
-.field {
-    margin-bottom: 15px;
+.brand{
+  font-size:19px;
+  font-weight:800;
+  color:white;
+  margin:6px 8px 28px
 }
-
-.btn {
-    background: #3569e9;
-    color: white;
-    border: 0;
-    border-radius: 8px;
-    padding: 11px 17px;
-    font-weight: 700;
+.nav{
+  width:100%;
+  padding:13px 11px;
+  border:0;
+  border-radius:9px;
+  text-align:left;
+  background:none;
+  color:#c6d6ed;
+  margin:3px 0
 }
-
-.btn:hover:not(:disabled) {
-    background: #2355ce;
+.nav.active,.nav:hover{background:#304d78;color:white}
+.main{min-width:0;flex:1}
+.top{
+  background:white;
+  border-bottom:1px solid #e2e8f1;
+  padding:17px 25px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px
 }
-
-.light {
-    background: white;
-    color: #315a9e;
-    border: 1px solid #cfdbeb;
+.content{max-width:1450px;padding:25px;margin:auto}
+.panel{
+  background:white;
+  border:1px solid #e1e8f1;
+  border-radius:13px;
+  padding:21px;
+  margin-bottom:18px
 }
-
-.danger {
-    background: #fff0ee;
-    color: #a63b31;
-    border: 1px solid #f2c4be;
+.grid{
+  display:grid;
+  grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:13px
 }
-
-.auth {
-    min-height: 100vh;
-    display: grid;
-    place-items: center;
-    padding: 20px;
-    background: linear-gradient(135deg, #142747, #315bb6);
+.grid4{
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:13px
 }
-
-.authbox {
-    width: min(440px, 100%);
-    background: white;
-    padding: 32px;
-    border-radius: 17px;
+.row{
+  display:flex;
+  gap:12px;
+  align-items:center;
+  flex-wrap:wrap
 }
-
-.authbox h1 {
-    margin-bottom: 8px;
+.tab{display:none}
+.tab.active{display:block}
+.tablewrap{overflow-x:auto}
+table{
+  border-collapse:collapse;
+  width:100%;
+  font-size:13px
 }
-
-.authview {
-    display: none;
+th,td{
+  padding:10px;
+  border:1px solid #e0e7f0;
+  text-align:left;
+  white-space:nowrap
 }
-
-.authview.active {
-    display: block;
+th{background:#eef3fc;color:#405574}
+td input{min-width:78px;padding:8px}
+.sizeinput{width:90px}
+.subtotal{background:#eaf2ff;font-weight:800}
+.pill{
+  background:#e7f7ed;
+  color:#127b50;
+  border-radius:30px;
+  padding:7px 12px;
+  font-size:12px
 }
-
-.authactions {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-top: 15px;
+.reportTitle{
+  background:#eaf1ff;
+  padding:15px;
+  border-radius:9px;
+  margin:12px 0
 }
-
-.authactions button {
-    flex: 1;
+@media(max-width:1000px){
+  .grid{grid-template-columns:repeat(3,1fr)}
+  .grid4{grid-template-columns:repeat(2,1fr)}
+  .sidebar{width:205px}
 }
-
-.message {
-    margin-top: 14px;
-    font-size: 13px;
-    min-height: 20px;
+@media(max-width:680px){
+  .shell{flex-direction:column}
+  .sidebar{
+    width:100%;
+    padding:12px;
+    display:flex;
+    flex-wrap:wrap;
+    gap:5px
+  }
+  .brand{width:100%}
+  .nav{width:auto;padding:9px;font-size:12px}
+  .content{padding:12px}
+  .grid,.grid4{
+    grid-template-columns:repeat(2,minmax(0,1fr))
+  }
+  .panel{padding:14px}
 }
-
-.error {
-    color: #b53b38;
-}
-
-.success {
-    color: #117b55;
-}
-
-.note {
-    background: #edf4ff;
-    color: #375d91;
-    padding: 12px;
-    border-radius: 9px;
-    font-size: 12px;
-    margin: 12px 0;
-}
-
-.warning {
-    background: #fff3d8;
-    color: #775200;
-    border: 1px solid #f2d48a;
-    padding: 12px;
-    border-radius: 9px;
-    font-size: 13px;
-    margin-bottom: 18px;
-}
-
-.shell {
-    display: none;
-    min-height: 100vh;
-}
-
-.sidebar {
-    width: 255px;
-    background: #142741;
-    color: #c9d7ed;
-    padding: 24px 14px;
-    flex-shrink: 0;
-}
-
-.brand {
-    font-size: 19px;
-    font-weight: 800;
-    color: white;
-    margin: 6px 8px 28px;
-}
-
-.nav {
-    width: 100%;
-    padding: 13px 11px;
-    border: 0;
-    border-radius: 9px;
-    text-align: left;
-    background: none;
-    color: #c6d6ed;
-    margin: 3px 0;
-}
-
-.nav.active, .nav:hover {
-    background: #304d78;
-    color: white;
-}
-
-.main {
-    min-width: 0;
-    flex: 1;
-}
-
-.top {
-    background: white;
-    border-bottom: 1px solid #e2e8f1;
-    padding: 17px 25px;
-    display: flex;
-    justify-content: space-between;
-    gap: 10px;
-    align-items: center;
-}
-
-.content {
-    max-width: 1450px;
-    padding: 25px;
-    margin: auto;
-}
-
-.panel {
-    background: white;
-    border: 1px solid #e1e8f1;
-    border-radius: 13px;
-    padding: 21px;
-    margin-bottom: 18px;
-}
-
-.grid {
-    display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 13px;
-}
-
-.grid4 {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 13px;
-}
-
-.row {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    flex-wrap: wrap;
-}
-
-.tab {
-    display: none;
-}
-
-.tab.active {
-    display: block;
-}
-
-.tablewrap {
-    overflow-x: auto;
-}
-
-table {
-    border-collapse: collapse;
-    width: 100%;
-    font-size: 13px;
-}
-
-th, td {
-    padding: 10px;
-    border: 1px solid #e0e7f0;
-    text-align: left;
-    white-space: nowrap;
-}
-
-th {
-    background: #eef3fc;
-    color: #405574;
-}
-
-td input {
-    min-width: 78px;
-    padding: 8px;
-}
-
-.sizeinput {
-    width: 90px;
-}
-
-.subtotal {
-    background: #eaf2ff;
-    font-weight: 800;
-}
-
-.pill {
-    background: #e7f7ed;
-    color: #127b50;
-    border-radius: 30px;
-    padding: 7px 12px;
-    font-size: 12px;
-}
-
-.reportTitle {
-    background: #eaf1ff;
-    padding: 15px;
-    border-radius: 9px;
-    margin: 12px 0;
-}
-
-@media(max-width:1000px) {
-    .grid {
-        grid-template-columns: repeat(3, 1fr);
-    }
-
-    .grid4 {
-        grid-template-columns: repeat(2, 1fr);
-    }
-
-    .sidebar {
-        width: 205px;
-    }
-}
-
-@media(max-width:680px) {
-    .shell {
-        flex-direction: column;
-    }
-
-    .sidebar {
-        width: 100%;
-        padding: 12px;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 5px;
-    }
-
-    .brand {
-        width: 100%;
-    }
-
-    .nav {
-        width: auto;
-        padding: 9px;
-        font-size: 12px;
-    }
-
-    .content {
-        padding: 12px;
-    }
-
-    .grid, .grid4 {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media print {
-    .sidebar, .top, .no-print, .filters, .auth,
-    .warning {
-        display: none !important;
-    }
-
-    .shell, .main, .content {
-        display: block !important;
-    }
-
-    .tab {
-        display: none !important;
-    }
-
-    #calc {
-        display: block !important;
-    }
-
-    .panel {
-        border: 0;
-        padding: 0;
-    }
-
-    table {
-        font-size: 9px;
-    }
-
-    th, td {
-        padding: 5px;
-        white-space: normal;
-    }
+@media print{
+  .sidebar,.top,.no-print,.filters,.auth,.warning{
+    display:none!important
+  }
+  .shell,.main,.content{display:block!important}
+  .tab{display:none!important}
+  #calc{display:block!important}
+  .panel{border:0;padding:0}
+  table{font-size:9px}
+  th,td{padding:5px;white-space:normal}
 }
 </style>
 </head>
@@ -403,106 +230,85 @@ td input {
 <!-- AUTHENTICATION -->
 
 <div class="auth" id="auth">
-
 <div class="authbox">
 
 <h1>Trims & Accessories</h1>
 <p class="muted">Management & Reporting System</p>
 
-<!-- LOGIN -->
-
 <div id="loginView" class="authview active">
-
 <h2>Sign In</h2>
 
 <div class="field">
-<label>Email Address</label>
+<label for="loginEmail">Email Address</label>
 <input id="loginEmail" type="email"
-placeholder="Enter registered email"
-autocomplete="username">
+placeholder="Registered email" autocomplete="username">
 </div>
 
 <div class="field">
-<label>Password</label>
+<label for="loginPassword">Password</label>
 <input id="loginPassword" type="password"
-placeholder="Enter password"
 autocomplete="current-password">
 </div>
 
-<button class="btn" id="loginButton">
-Login
-</button>
+<button class="btn" id="loginButton" type="button">Login</button>
 
 <div class="authactions">
-<button class="btn light" id="showRegister">
+<button class="btn light" id="showRegister" type="button">
 Create Account
 </button>
-
-<button class="btn light" id="showForgot">
+<button class="btn light" id="showForgot" type="button">
 Forgot Password
 </button>
 </div>
 
 <p id="loginMessage" class="message" role="status"></p>
-
 </div>
 
-<!-- REGISTRATION -->
-
 <div id="registerView" class="authview">
-
 <h2>Create Account</h2>
 
 <div class="field">
-<label>Full Name</label>
+<label for="registerName">Full Name</label>
 <input id="registerName" autocomplete="name">
 </div>
 
 <div class="field">
-<label>Employee / User ID</label>
-<input id="registerEmployeeId"
-placeholder="Example: FIN001">
+<label for="registerEmployeeId">Employee / User ID</label>
+<input id="registerEmployeeId" placeholder="FIN001">
 </div>
 
 <div class="field">
-<label>Email Address</label>
-<input id="registerEmail" type="email"
-autocomplete="email">
+<label for="registerEmail">Email</label>
+<input id="registerEmail" type="email" autocomplete="email">
 </div>
 
 <div class="field">
-<label>Password</label>
+<label for="registerPassword">Password</label>
 <input id="registerPassword" type="password"
 autocomplete="new-password">
 </div>
 
 <div class="field">
-<label>Confirm Password</label>
+<label for="registerConfirm">Confirm Password</label>
 <input id="registerConfirm" type="password"
 autocomplete="new-password">
 </div>
 
-<button class="btn" id="registerButton">
+<button class="btn" id="registerButton" type="button">
 Submit Registration
 </button>
-
-<button class="btn light" id="backLogin1">
+<button class="btn light" id="backLogin1" type="button">
 Back to Login
 </button>
 
 <p id="registerMessage" class="message" role="status"></p>
 
 <div class="note">
-New accounts require Administrator approval before
-accessing the application.
+New accounts require Administrator approval.
 </div>
-
 </div>
-
-<!-- PASSWORD RECOVERY -->
 
 <div id="forgotView" class="authview">
-
 <h2>Forgot Password</h2>
 
 <p class="muted">
@@ -510,20 +316,18 @@ Password recovery requires Administrator approval.
 </p>
 
 <div class="field">
-<label>Registered Email</label>
+<label for="recoveryEmail">Registered Email</label>
 <input id="recoveryEmail" type="email">
 </div>
 
-<button class="btn" id="recoveryButton">
+<button class="btn" id="recoveryButton" type="button">
 Password Recovery Status
 </button>
-
-<button class="btn light" id="backLogin2">
+<button class="btn light" id="backLogin2" type="button">
 Back to Login
 </button>
 
 <p id="recoveryMessage" class="message" role="status"></p>
-
 </div>
 
 </div>
@@ -535,27 +339,25 @@ Back to Login
 
 <aside class="sidebar">
 
-<div class="brand">
-▦ Trims & Accessories
-</div>
+<div class="brand">▦ Trims & Accessories</div>
 
-<button class="nav active" data-page="po">
+<button class="nav active" data-page="po" type="button">
 ▤ Purchase Order
 </button>
 
-<button class="nav" data-page="movement">
+<button class="nav" data-page="movement" type="button">
 ⇄ Received & Delivered
 </button>
 
-<button class="nav" data-page="history">
+<button class="nav" data-page="history" type="button">
 ▥ Report History
 </button>
 
-<button class="nav" data-page="calc">
+<button class="nav" data-page="calc" type="button">
 ∑ Calculated Quantity
 </button>
 
-<button class="nav" id="logoutButton">
+<button class="nav" id="logoutButton" type="button">
 ↩ Logout
 </button>
 
@@ -564,25 +366,21 @@ Back to Login
 <div class="main">
 
 <header class="top">
-
 <b id="pageTitle">Purchase Order</b>
-
 <div class="row">
 <span class="pill" id="userRole"></span>
 <span id="userName"></span>
 </div>
-
 </header>
 
 <div class="content">
 
 <div class="warning">
-<strong>Development mode:</strong>
-Authentication uses Appwrite Cloud.
-Purchase Order and Received/Delivered records in this
-version are local browser demonstration records.
-They are not synchronized with Appwrite.
-Do not enter confidential or production data.
+<strong>Development version:</strong>
+Purchase Orders use Appwrite Cloud when the backend
+connection succeeds. Received & Delivered reporting
+still uses local demonstration storage.
+Do not enter confidential production data.
 </div>
 
 <!-- PURCHASE ORDER -->
@@ -590,7 +388,6 @@ Do not enter confidential or production data.
 <section class="tab active" id="po">
 
 <h1>Trims & Accessories Purchase Order</h1>
-
 <p class="muted">
 Enter Purchase Order details and size-wise quantities.
 </p>
@@ -602,27 +399,27 @@ Enter Purchase Order details and size-wise quantities.
 <div class="grid">
 
 <div>
-<label>Order Date</label>
+<label for="poDate">Order Date</label>
 <input id="poDate" type="date">
 </div>
 
 <div>
-<label>Buyer</label>
+<label for="buyer">Buyer</label>
 <input id="buyer" list="buyers">
 </div>
 
 <div>
-<label>Style</label>
+<label for="style">Style</label>
 <input id="style" list="styles">
 </div>
 
 <div>
-<label>Colour</label>
+<label for="colour">Colour</label>
 <input id="colour" list="colours">
 </div>
 
 <div>
-<label>PO Number</label>
+<label for="ponum">PO Number</label>
 <input id="ponum" list="ponums">
 </div>
 
@@ -633,18 +430,14 @@ Enter Purchase Order details and size-wise quantities.
 <datalist id="colours"></datalist>
 <datalist id="ponums"></datalist>
 
-<h2 style="margin-top:25px">
-Size-wise Order Quantity
-</h2>
+<h2 style="margin-top:25px">Size-wise Order Quantity</h2>
 
 <p class="muted">
 Enter up to 12 size names manually.
 </p>
 
 <div class="tablewrap">
-
 <table>
-
 <thead>
 <tr>
 <th>Field</th>
@@ -652,21 +445,11 @@ Enter up to 12 size names manually.
 <th>Total</th>
 </tr>
 </thead>
-
 <tbody>
-
-<tr id="sizeLabels">
-<th>Size</th>
-</tr>
-
-<tr id="sizeQty">
-<th>Order Qty</th>
-</tr>
-
+<tr id="sizeLabels"><th>Size</th></tr>
+<tr id="sizeQty"><th>Order Qty</th></tr>
 </tbody>
-
 </table>
-
 </div>
 
 <p>
@@ -678,10 +461,13 @@ Total Order Quantity:
 
 <h2>Trims / Accessories Items</h2>
 
+<p class="muted">
+Item names are optional when creating a Purchase Order.
+</p>
+
 <div class="row no-print">
 
-<input id="itemName"
-list="itemNames"
+<input id="itemName" list="itemNames"
 placeholder="Enter item name"
 style="flex:2;min-width:180px">
 
@@ -692,16 +478,14 @@ style="flex:2;min-width:180px">
 <option value="flat">Not Size-wise</option>
 </select>
 
-<button class="btn light" id="addItem">
+<button class="btn light" id="addItem" type="button">
 + Add Item
 </button>
 
 </div>
 
 <div class="tablewrap">
-
 <table>
-
 <thead>
 <tr>
 <th>Item Name</th>
@@ -709,21 +493,22 @@ style="flex:2;min-width:180px">
 <th>Action</th>
 </tr>
 </thead>
-
 <tbody id="itemRows"></tbody>
-
 </table>
-
 </div>
 
 <div class="row no-print" style="margin-top:20px">
 
-<button class="btn" id="savePo">
+<button class="btn" id="savePo" type="button">
 Save Purchase Order
 </button>
 
-<button class="btn light" id="newPo">
+<button class="btn light" id="newPo" type="button">
 New / Clear
+</button>
+
+<button class="btn light" id="reloadPo" type="button">
+Refresh Cloud Records
 </button>
 
 </div>
@@ -737,9 +522,7 @@ New / Clear
 <h2>Previously Saved Purchase Orders</h2>
 
 <div class="tablewrap">
-
 <table>
-
 <thead>
 <tr>
 <th>Date</th>
@@ -751,11 +534,8 @@ New / Clear
 <th>Items</th>
 </tr>
 </thead>
-
 <tbody id="savedPos"></tbody>
-
 </table>
-
 </div>
 
 </div>
@@ -772,6 +552,11 @@ New / Clear
 Select previously saved Purchase Order information.
 </p>
 
+<div class="warning">
+Received & Delivered saving is not yet connected to
+Appwrite Cloud. This page uses local demonstration records.
+</div>
+
 <div class="panel">
 
 <h2>Select Purchase Order</h2>
@@ -779,22 +564,22 @@ Select previously saved Purchase Order information.
 <div class="grid4">
 
 <div>
-<label>Buyer</label>
+<label for="mBuyer">Buyer</label>
 <select id="mBuyer"></select>
 </div>
 
 <div>
-<label>Style</label>
+<label for="mStyle">Style</label>
 <select id="mStyle"></select>
 </div>
 
 <div>
-<label>Colour</label>
+<label for="mColour">Colour</label>
 <select id="mColour"></select>
 </div>
 
 <div>
-<label>PO</label>
+<label for="mPo">PO</label>
 <select id="mPo"></select>
 </div>
 
@@ -803,12 +588,12 @@ Select previously saved Purchase Order information.
 <div class="grid4" style="margin-top:20px">
 
 <div>
-<label>Reporting Date</label>
+<label for="mDate">Reporting Date</label>
 <input id="mDate" type="date">
 </div>
 
 <div>
-<label>Transaction Type</label>
+<label for="mType">Transaction Type</label>
 <select id="mType">
 <option>Received</option>
 <option>Delivered</option>
@@ -816,12 +601,12 @@ Select previously saved Purchase Order information.
 </div>
 
 <div>
-<label>Item Name</label>
+<label for="mItem">Item Name</label>
 <select id="mItem"></select>
 </div>
 
 <div>
-<label>Item Mode</label>
+<label for="mMode">Item Mode</label>
 <input id="mMode" readonly>
 </div>
 
@@ -838,11 +623,11 @@ Total Quantity:
 
 <div class="row no-print">
 
-<button class="btn" id="saveMovement">
-Save Report
+<button class="btn" id="saveMovement" type="button">
+Save Demo Report
 </button>
 
-<button class="btn light" id="clearMovement">
+<button class="btn light" id="clearMovement" type="button">
 Clear Quantities
 </button>
 
@@ -860,23 +645,27 @@ Clear Quantities
 
 <h1>Received & Delivered Report History</h1>
 
+<div class="warning">
+Only locally saved demonstration transactions appear here.
+</div>
+
 <div class="panel">
 
 <div class="grid4">
 
 <div>
-<label>Date</label>
+<label for="txDate">Date</label>
 <input id="txDate" type="date">
 </div>
 
 <div>
-<label>Search</label>
+<label for="txSearch">Search</label>
 <input id="txSearch"
 placeholder="Buyer / Style / PO / Item">
 </div>
 
 <div>
-<label>Transaction Type</label>
+<label for="txType">Transaction Type</label>
 <select id="txType">
 <option value="">All</option>
 <option>Received</option>
@@ -885,7 +674,7 @@ placeholder="Buyer / Style / PO / Item">
 </div>
 
 <div style="align-self:end">
-<button class="btn light" id="txClear">
+<button class="btn light" id="txClear" type="button">
 Clear Filters
 </button>
 </div>
@@ -893,9 +682,7 @@ Clear Filters
 </div>
 
 <div class="tablewrap" style="margin-top:20px">
-
 <table>
-
 <thead>
 <tr>
 <th>Date</th>
@@ -909,11 +696,8 @@ Clear Filters
 <th>Total</th>
 </tr>
 </thead>
-
 <tbody id="txRows"></tbody>
-
 </table>
-
 </div>
 
 </div>
@@ -927,8 +711,8 @@ Clear Filters
 <h1>Calculated Quantity</h1>
 
 <p class="muted">
-Search and select a Purchase Order to generate its
-item-wise quantity report.
+Search and select a Purchase Order to generate
+its item-wise quantity report.
 </p>
 
 <div class="panel filters">
@@ -936,27 +720,27 @@ item-wise quantity report.
 <div class="grid">
 
 <div>
-<label>Report Date</label>
+<label for="hDate">Report Date</label>
 <input id="hDate" type="date">
 </div>
 
 <div>
-<label>Buyer</label>
+<label for="hBuyer">Buyer</label>
 <input id="hBuyer" list="buyers">
 </div>
 
 <div>
-<label>Style</label>
+<label for="hStyle">Style</label>
 <input id="hStyle" list="styles">
 </div>
 
 <div>
-<label>Colour</label>
+<label for="hColour">Colour</label>
 <input id="hColour" list="colours">
 </div>
 
 <div>
-<label>PO</label>
+<label for="hPo">PO</label>
 <input id="hPo" list="ponums">
 </div>
 
@@ -964,24 +748,22 @@ item-wise quantity report.
 
 <div class="row" style="margin-top:20px">
 
-<button class="btn" id="searchHistory">
+<button class="btn" id="searchHistory" type="button">
 Search
 </button>
 
-<button class="btn light" id="resetHistory">
+<button class="btn light" id="resetHistory" type="button">
 Clear Filters
 </button>
 
-<button class="btn light" id="printReport">
+<button class="btn light" id="printReport" type="button">
 Print / Save PDF
 </button>
 
 </div>
 
 <div class="tablewrap" style="margin-top:20px">
-
 <table>
-
 <thead>
 <tr>
 <th>Buyer</th>
@@ -992,23 +774,18 @@ Print / Save PDF
 <th>Action</th>
 </tr>
 </thead>
-
 <tbody id="historyMatches"></tbody>
-
 </table>
-
 </div>
 
 </div>
 
 <div class="panel" id="printArea">
-
 <div id="reportBody">
 <p class="muted">
 Select a Purchase Order to display the report.
 </p>
 </div>
-
 </div>
 
 </section>
@@ -1018,120 +795,20 @@ Select a Purchase Order to display the report.
 </div>
 
 <script>
+"use strict";
 
 /* ============================================
    APPWRITE CONFIGURATION
 ============================================ */
 
 const APPWRITE_ENDPOINT =
-    "https://sgp.cloud.appwrite.io/v1";
+  "https://sgp.cloud.appwrite.io/v1";
 
 const APPWRITE_PROJECT =
-    "6b2a2312001da9ae6b8c";
-// ============================================
-// APPWRITE BACKEND CONNECTION
-// ============================================
+  "6b2a2312001da9ae6b8c";
 
 const BACKEND_FUNCTION_ID =
-    "6b2a43c700005fb12957";
-
-async function callBackend(method, path, data = null) {
-
-    const jwtResult = await appwriteRequest(
-        "/account/jwts",
-        "POST"
-    );
-
-    const execution = await appwriteRequest(
-        `/functions/${BACKEND_FUNCTION_ID}/executions`,
-        "POST",
-        {
-            body: data ? JSON.stringify(data) : "",
-            async: false,
-            path: path,
-            method: method,
-            headers: {
-                "content-type": "application/json",
-                "x-appwrite-user-jwt": jwtResult.jwt
-            }
-        }
-    );
-
-    let result;
-
-    try {
-        result = JSON.parse(
-            execution.responseBody || "{}"
-        );
-    } catch {
-        throw new Error(
-            "Invalid response from backend."
-        );
-    }
-
-    const status = Number(
-        execution.responseStatusCode || 0
-    );
-
-    if (
-        status < 200 ||
-        status >= 300 ||
-        result.success === false
-    ) {
-        throw new Error(
-            result.message ||
-            `Backend request failed (${status})`
-        );
-    }
-
-    return result;
-}
-/*
-Appwrite REST authentication is used here.
-
-No server API key is included.
-
-This version requires a registered website hostname
-in Appwrite for browser authentication.
-*/
-
-async function appwriteRequest(path, method = "GET", body = null) {
-
-    const options = {
-        method,
-        credentials: "include",
-        headers: {
-            "X-Appwrite-Project": APPWRITE_PROJECT,
-            "Content-Type": "application/json"
-        }
-    };
-
-    if (body !== null) {
-        options.body = JSON.stringify(body);
-    }
-
-    const response = await fetch(
-        APPWRITE_ENDPOINT + path,
-        options
-    );
-
-    let result = {};
-
-    try {
-        result = await response.json();
-    } catch (error) {
-        result = {};
-    }
-
-    if (!response.ok) {
-        throw new Error(
-            result.message ||
-            "Appwrite request failed: " + response.status
-        );
-    }
-
-    return result;
-}
+  "6b2a43c700005fb12957";
 
 /* ============================================
    HELPERS
@@ -1140,1812 +817,1721 @@ async function appwriteRequest(path, method = "GET", body = null) {
 const $ = id => document.getElementById(id);
 
 const norm = value =>
-    String(value || "").trim().toLowerCase();
+  String(value ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
 
 const esc = value =>
-    String(value ?? "").replace(
-        /[&<>"']/g,
-        character => ({
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;"
-        })[character]
-    );
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    c => ({
+      "&":"&amp;",
+      "<":"&lt;",
+      ">":"&gt;",
+      '"':"&quot;",
+      "'":"&#39;"
+    })[c]
+  );
 
 const number = value => {
-    const result = Number(value);
+  const result = Number(value);
 
-    if (
-        !Number.isFinite(result) ||
-        result < 0 ||
-        !Number.isInteger(result) ||
-        result > 1000000000
-    ) {
-        return null;
-    }
-
-    return result;
+  return (
+    Number.isSafeInteger(result) &&
+    result >= 0 &&
+    result <= 1000000000
+  ) ? result : null;
 };
 
-const today = () =>
-    new Date().toLocaleDateString("en-CA");
+const today = () => {
+  const d = new Date();
+  const local = new Date(
+    d.getTime() - d.getTimezoneOffset() * 60000
+  );
+  return local.toISOString().slice(0,10);
+};
 
-function showMessage(id, text, error = false) {
-
-    const element = $(id);
-
-    element.textContent = text;
-
-    element.className =
-        "message " + (error ? "error" : "success");
+function showMessage(id,text,isError=false){
+  const element=$(id);
+  element.textContent=text;
+  element.className=
+    "message " + (isError?"error":"success");
 }
 
-function showAuthView(name) {
+function showAuthView(id){
+  document.querySelectorAll(".authview")
+    .forEach(e=>e.classList.remove("active"));
+  $(id).classList.add("active");
+}
 
-    document.querySelectorAll(".authview")
-        .forEach(element => {
-            element.classList.remove("active");
-        });
+/* ============================================
+   APPWRITE REST REQUEST
+============================================ */
 
-    $(name).classList.add("active");
+async function appwriteRequest(
+  path,
+  method="GET",
+  body=null
+){
+  const options={
+    method,
+    credentials:"include",
+    headers:{
+      "X-Appwrite-Project":APPWRITE_PROJECT,
+      "Content-Type":"application/json"
+    }
+  };
+
+  if(body!==null){
+    options.body=JSON.stringify(body);
+  }
+
+  const response=await fetch(
+    APPWRITE_ENDPOINT+path,
+    options
+  );
+
+  let result={};
+
+  try{
+    result=await response.json();
+  }catch{
+    result={};
+  }
+
+  if(!response.ok){
+    throw new Error(
+      result.message ||
+      "Appwrite request failed: "+response.status
+    );
+  }
+
+  return result;
+}
+
+/* ============================================
+   APPWRITE FUNCTION CONNECTION
+
+   This uses an authenticated Appwrite session.
+
+   The backend must independently verify the
+   user's identity and role.
+
+   Never put a server API key in this file.
+============================================ */
+
+async function callBackend(
+  method,
+  path,
+  data=null
+){
+  const jwtResult=await appwriteRequest(
+    "/account/jwts",
+    "POST"
+  );
+
+  const execution=await appwriteRequest(
+    `/functions/${BACKEND_FUNCTION_ID}/executions`,
+    "POST",
+    {
+      body:data===null
+        ? ""
+        : JSON.stringify(data),
+
+      async:false,
+      path,
+      method,
+
+      headers:{
+        "content-type":"application/json",
+        "x-appwrite-user-jwt":jwtResult.jwt
+      }
+    }
+  );
+
+  let result;
+
+  try{
+    result=JSON.parse(
+      execution.responseBody || "{}"
+    );
+  }catch{
+    throw new Error(
+      "Backend returned invalid JSON."
+    );
+  }
+
+  const status=Number(
+    execution.responseStatusCode || 0
+  );
+
+  if(
+    status<200 ||
+    status>=300 ||
+    result.success===false
+  ){
+    throw new Error(
+      result.message ||
+      "Backend request failed ("+status+")"
+    );
+  }
+
+  return result;
 }
 
 /* ============================================
    AUTHENTICATION
 ============================================ */
 
-let currentUser = null;
-let currentRole = null;
+let currentUser=null;
+let currentRole=null;
+let cloudReady=false;
 
-function getRole(user) {
+function getRole(user){
+  const labels=Array.isArray(user.labels)
+    ?user.labels:[];
 
-    const labels = Array.isArray(user.labels)
-        ? user.labels
-        : [];
+  if(labels.includes("admin"))return "admin";
+  if(labels.includes("reporter"))return "reporter";
+  if(labels.includes("viewer"))return "viewer";
 
-    if (labels.includes("admin")) {
-        return "admin";
-    }
-
-    if (labels.includes("reporter")) {
-        return "reporter";
-    }
-
-    if (labels.includes("viewer")) {
-        return "viewer";
-    }
-
-    return "pending";
+  return "pending";
 }
 
-async function getCurrentUser() {
-
-    return await appwriteRequest("/account");
+async function getCurrentUser(){
+  return appwriteRequest("/account");
 }
 
-function showApplication(user, role) {
-
-    currentUser = user;
-    currentRole = role;
-
-    $("auth").style.display = "none";
-    $("shell").style.display = "flex";
-
-    $("userName").textContent =
-        user.name || user.email;
-
-    $("userRole").textContent =
-        role.toUpperCase();
-
-    applyRolePermissions();
-
-    page("po");
-
-    refreshAll();
+function canEdit(){
+  return currentRole==="admin" ||
+         currentRole==="reporter";
 }
 
-function showLoginScreen() {
+function applyRolePermissions(){
+  const editable=[
+    "newPo",
+    "addItem",
+    "clearMovement"
+  ];
 
-    currentUser = null;
-    currentRole = null;
+  editable.forEach(id=>{
+    $(id).disabled=!canEdit();
+  });
 
-    $("shell").style.display = "none";
-    $("auth").style.display = "grid";
-
-    $("loginPassword").value = "";
-
-    showAuthView("loginView");
+  updatePoLock();
+  checkMoveDuplicate();
 }
 
-async function verifyAccess() {
+async function showApplication(user,role){
+  currentUser=user;
+  currentRole=role;
 
-    const user = await getCurrentUser();
+  $("auth").style.display="none";
+  $("shell").style.display="flex";
 
-    const role = getRole(user);
+  $("userName").textContent=
+    user.name || user.email;
 
-    if (role === "pending") {
+  $("userRole").textContent=
+    role.toUpperCase();
 
-        showLoginScreen();
+  page("po");
+  refreshAll();
+  applyRolePermissions();
 
-        showMessage(
-            "loginMessage",
-            "Your account is pending Administrator approval.",
-            true
-        );
-
-        return false;
-    }
-
-    showApplication(user, role);
-
-    return true;
+  await loadCloudPurchaseOrders();
 }
 
-$("loginButton").addEventListener(
-    "click",
-    async () => {
+function showLoginScreen(){
+  currentUser=null;
+  currentRole=null;
+  cloudReady=false;
 
-        const email =
-            $("loginEmail").value.trim();
+  $("shell").style.display="none";
+  $("auth").style.display="grid";
 
-        const password =
-            $("loginPassword").value;
+  $("loginPassword").value="";
 
-        if (!email || !password) {
+  showAuthView("loginView");
+}
 
-            showMessage(
-                "loginMessage",
-                "Enter email and password.",
-                true
-            );
+async function verifyAccess(){
+  const user=await getCurrentUser();
+  const role=getRole(user);
 
-            return;
-        }
+  if(role==="pending"){
+    showLoginScreen();
 
-        $("loginButton").disabled = true;
+    showMessage(
+      "loginMessage",
+      "Your account is pending Administrator approval.",
+      true
+    );
 
-        try {
+    return false;
+  }
 
-            await appwriteRequest(
-                "/account/sessions/email",
-                "POST",
-                {
-                    email,
-                    password
-                }
-            );
+  await showApplication(user,role);
+  return true;
+}
 
-            await verifyAccess();
+$("loginButton").onclick=async()=>{
+  const email=$("loginEmail").value.trim();
+  const password=$("loginPassword").value;
 
-        } catch (error) {
+  if(!email || !password){
+    showMessage(
+      "loginMessage",
+      "Enter email and password.",
+      true
+    );
+    return;
+  }
 
-            showMessage(
-                "loginMessage",
-                error.message,
-                true
-            );
-        } finally {
+  $("loginButton").disabled=true;
 
-            $("loginButton").disabled = false;
-        }
-    }
-);
+  try{
+    await appwriteRequest(
+      "/account/sessions/email",
+      "POST",
+      {email,password}
+    );
+
+    await verifyAccess();
+
+  }catch(err){
+    showMessage(
+      "loginMessage",
+      err.message,
+      true
+    );
+  }finally{
+    $("loginButton").disabled=false;
+  }
+};
 
 /* ============================================
    REGISTRATION
 ============================================ */
 
-$("showRegister").onclick = () =>
-    showAuthView("registerView");
+$("showRegister").onclick=()=>
+  showAuthView("registerView");
 
-$("backLogin1").onclick = () =>
-    showAuthView("loginView");
+$("backLogin1").onclick=()=>
+  showAuthView("loginView");
 
-$("registerButton").onclick = async () => {
+$("registerButton").onclick=async()=>{
+  const name=$("registerName").value.trim();
+  const employeeId=
+    $("registerEmployeeId").value.trim();
+  const email=$("registerEmail").value.trim();
+  const password=$("registerPassword").value;
+  const confirm=$("registerConfirm").value;
 
-    const name =
-        $("registerName").value.trim();
+  if(!name || !employeeId || !email || !password){
+    showMessage(
+      "registerMessage",
+      "Complete all registration fields.",
+      true
+    );
+    return;
+  }
 
-    const employeeId =
-        $("registerEmployeeId").value.trim();
+  if(password!==confirm){
+    showMessage(
+      "registerMessage",
+      "Passwords do not match.",
+      true
+    );
+    return;
+  }
 
-    const email =
-        $("registerEmail").value.trim();
+  if(password.length<12){
+    showMessage(
+      "registerMessage",
+      "Password must contain at least 12 characters.",
+      true
+    );
+    return;
+  }
 
-    const password =
-        $("registerPassword").value;
+  $("registerButton").disabled=true;
 
-    const confirm =
-        $("registerConfirm").value;
+  try{
+    await appwriteRequest(
+      "/account",
+      "POST",
+      {
+        userId:"unique()",
+        email,
+        password,
+        name:name+" ("+employeeId+")"
+      }
+    );
 
-    if (
-        !name ||
-        !employeeId ||
-        !email ||
-        !password
-    ) {
+    showMessage(
+      "registerMessage",
+      "Account created. Administrator approval is required."
+    );
 
-        showMessage(
-            "registerMessage",
-            "Complete all registration fields.",
-            true
-        );
+    $("registerPassword").value="";
+    $("registerConfirm").value="";
 
-        return;
-    }
-
-    if (password !== confirm) {
-
-        showMessage(
-            "registerMessage",
-            "Passwords do not match.",
-            true
-        );
-
-        return;
-    }
-
-    if (password.length < 12) {
-
-        showMessage(
-            "registerMessage",
-            "Use a password of at least 12 characters.",
-            true
-        );
-
-        return;
-    }
-
-    $("registerButton").disabled = true;
-
-    try {
-
-        /*
-        Create an Appwrite account.
-
-        The employee ID is temporarily included
-        in the account name.
-
-        Production user profiles will be stored
-        in users_profile through a secure backend.
-        */
-
-        await appwriteRequest(
-            "/account",
-            "POST",
-            {
-                userId: "unique()",
-                email,
-                password,
-                name: name + " (" + employeeId + ")"
-            }
-        );
-
-        showMessage(
-            "registerMessage",
-            "Account created. Contact your Administrator for approval. You cannot access operational data until an approved role is assigned."
-        );
-
-        $("registerPassword").value = "";
-        $("registerConfirm").value = "";
-
-    } catch (error) {
-
-        showMessage(
-            "registerMessage",
-            error.message,
-            true
-        );
-
-    } finally {
-
-        $("registerButton").disabled = false;
-    }
+  }catch(err){
+    showMessage(
+      "registerMessage",
+      err.message,
+      true
+    );
+  }finally{
+    $("registerButton").disabled=false;
+  }
 };
 
 /* ============================================
    PASSWORD RECOVERY
 ============================================ */
 
-$("showForgot").onclick = () =>
-    showAuthView("forgotView");
+$("showForgot").onclick=()=>
+  showAuthView("forgotView");
 
-$("backLogin2").onclick = () =>
-    showAuthView("loginView");
+$("backLogin2").onclick=()=>
+  showAuthView("loginView");
 
-$("recoveryButton").onclick = () => {
+$("recoveryButton").onclick=()=>{
+  const email=$("recoveryEmail").value.trim();
 
-    const email =
-        $("recoveryEmail").value.trim();
-
-    if (!email) {
-
-        showMessage(
-            "recoveryMessage",
-            "Enter your registered email.",
-            true
-        );
-
-        return;
-    }
-
-    /*
-    Password recovery is deliberately not
-    initiated from the browser.
-
-    The requested workflow requires Admin approval.
-    A secure backend must create and approve requests
-    before issuing recovery instructions.
-    */
-
+  if(!email){
     showMessage(
-        "recoveryMessage",
-        "Administrator-approved password recovery is not active yet. Please contact your Administrator.",
-        true
+      "recoveryMessage",
+      "Enter your registered email.",
+      true
     );
+    return;
+  }
+
+  showMessage(
+    "recoveryMessage",
+    "Administrator-approved password recovery is not active yet. Contact your Administrator.",
+    true
+  );
 };
 
 /* ============================================
    LOGOUT
 ============================================ */
 
-$("logoutButton").onclick = async () => {
-
-    try {
-
-        await appwriteRequest(
-            "/account/sessions/current",
-            "DELETE"
-        );
-
-        showLoginScreen();
-
-    } catch (error) {
-
-        alert(
-            "Logout failed: " + error.message
-        );
-    }
-};
-
-/* ============================================
-   ROLE PERMISSIONS
-============================================ */
-
-function applyRolePermissions() {
-
-    const canEdit =
-        currentRole === "admin" ||
-        currentRole === "reporter";
-
-    const editableIds = [
-        "savePo",
-        "newPo",
-        "addItem",
-        "saveMovement",
-        "clearMovement"
-    ];
-
-    editableIds.forEach(id => {
-        $(id).disabled = !canEdit;
-    });
-
-    /*
-    This is only an interface restriction.
-
-    Production role enforcement must happen
-    in Appwrite Functions / backend permissions.
-    */
-}
-
-/* ============================================
-   LOCAL DEMONSTRATION DATA
-============================================ */
-
-const KEY = "trims_accessories_demo_v1";
-
-let store = {
-    pos: [],
-    moves: []
-};
-
-let items = [];
-let activePo = null;
-let selectedHistory = null;
-
-try {
-
-    const saved = localStorage.getItem(KEY);
-
-    if (saved) {
-
-        const parsed = JSON.parse(saved);
-
-        if (
-            Array.isArray(parsed.pos) &&
-            Array.isArray(parsed.moves)
-        ) {
-            store = parsed;
-        }
-    }
-
-} catch (error) {
-
-    store = {
-        pos: [],
-        moves: []
-    };
-}
-
-function persist() {
-
-    /*
-    DEMO STORAGE ONLY.
-    NOT APPWRITE CLOUD STORAGE.
-    */
-
-    localStorage.setItem(
-        KEY,
-        JSON.stringify(store)
+$("logoutButton").onclick=async()=>{
+  try{
+    await appwriteRequest(
+      "/account/sessions/current",
+      "DELETE"
     );
+
+    showLoginScreen();
+  }catch(err){
+    alert("Logout failed: "+err.message);
+  }
+};
+
+/* ============================================
+   DATA
+
+   Purchase Orders:
+   Appwrite Cloud
+
+   Received/Delivered:
+   Local demo only
+============================================ */
+
+const DEMO_KEY="trims_accessories_demo_v1";
+
+let store={
+  pos:[],
+  moves:[]
+};
+
+let items=[];
+let activePo=null;
+let selectedHistory=null;
+let savingPo=false;
+
+try{
+  const raw=localStorage.getItem(DEMO_KEY);
+
+  if(raw){
+    const parsed=JSON.parse(raw);
+
+    if(Array.isArray(parsed.moves)){
+      store.moves=parsed.moves;
+    }
+  }
+}catch{
+  store.moves=[];
+}
+
+function persistDemoMovements(){
+  localStorage.setItem(
+    DEMO_KEY,
+    JSON.stringify({
+      pos:[],
+      moves:store.moves
+    })
+  );
 }
 
 /* ============================================
    NAVIGATION
 ============================================ */
 
-function page(name) {
+function page(name){
+  document.querySelectorAll(".tab")
+    .forEach(e=>{
+      e.classList.toggle(
+        "active",
+        e.id===name
+      );
+    });
 
-    document.querySelectorAll(".tab")
-        .forEach(element => {
+  document.querySelectorAll("[data-page]")
+    .forEach(e=>{
+      e.classList.toggle(
+        "active",
+        e.dataset.page===name
+      );
+    });
 
-            element.classList.toggle(
-                "active",
-                element.id === name
-            );
-        });
+  const titles={
+    po:"Purchase Order",
+    movement:"Received & Delivered Reporting",
+    history:"Report History",
+    calc:"Calculated Quantity"
+  };
 
-    document.querySelectorAll("[data-page]")
-        .forEach(element => {
+  $("pageTitle").textContent=titles[name];
 
-            element.classList.toggle(
-                "active",
-                element.dataset.page === name
-            );
-        });
-
-    const titles = {
-        po: "Purchase Order",
-        movement: "Received & Delivered Reporting",
-        history: "Report History",
-        calc: "Calculated Quantity"
-    };
-
-    $("pageTitle").textContent = titles[name];
-
-    if (name === "movement") {
-        refreshMovement();
-    }
-
-    if (name === "history") {
-        renderTransactions();
-    }
-
-    if (name === "calc") {
-        searchHistory();
-    }
+  if(name==="movement")refreshMovement();
+  if(name==="history")renderTransactions();
+  if(name==="calc")searchHistory();
 }
 
 document.querySelectorAll("[data-page]")
-    .forEach(button => {
-
-        button.onclick = () =>
-            page(button.dataset.page);
-    });
+  .forEach(button=>{
+    button.onclick=()=>page(button.dataset.page);
+  });
 
 /* ============================================
-   PURCHASE ORDER SIZES
+   SIZE FIELDS
 ============================================ */
 
-$("poDate").value = today();
-$("mDate").value = today();
+$("poDate").value=today();
+$("mDate").value=today();
 
-for (let i = 0; i < 12; i++) {
+for(let i=0;i<12;i++){
+  const sizeCell=document.createElement("td");
+  const qtyCell=document.createElement("td");
 
-    const sizeCell =
-        document.createElement("td");
+  sizeCell.innerHTML=
+    '<input class="sizeinput" data-size="'+i+
+    '" placeholder="Size '+(i+1)+'">';
 
-    const qtyCell =
-        document.createElement("td");
+  qtyCell.innerHTML=
+    '<input class="sizeinput" data-qty="'+i+
+    '" type="number" min="0" step="1">';
 
-    sizeCell.innerHTML =
-        '<input class="sizeinput" data-size="' +
-        i +
-        '" placeholder="Size ' +
-        (i + 1) +
-        '">';
-
-    qtyCell.innerHTML =
-        '<input class="sizeinput" data-qty="' +
-        i +
-        '" type="number" min="0" step="1">';
-
-    $("sizeLabels").appendChild(sizeCell);
-
-    $("sizeQty").appendChild(qtyCell);
+  $("sizeLabels").appendChild(sizeCell);
+  $("sizeQty").appendChild(qtyCell);
 }
 
 $("sizeLabels").insertAdjacentHTML(
-    "beforeend",
-    "<td>12 Max</td>"
+  "beforeend",
+  "<td>12 Max</td>"
 );
 
 $("sizeQty").insertAdjacentHTML(
-    "beforeend",
-    '<td id="inlineTotal">0</td>'
+  "beforeend",
+  '<td id="inlineTotal">0</td>'
 );
 
-const sizeEls = () =>
-    [...document.querySelectorAll("[data-size]")];
+const sizeEls=()=>[
+  ...document.querySelectorAll("[data-size]")
+];
 
-const qtyEls = () =>
-    [...document.querySelectorAll("[data-qty]")];
+const qtyEls=()=>[
+  ...document.querySelectorAll("[data-qty]")
+];
 
-function totalPo() {
+function totalPo(){
+  let total=0;
 
-    let total = 0;
+  qtyEls().forEach(e=>{
+    total+=number(e.value)||0;
+  });
 
-    qtyEls().forEach(element => {
-
-        total += number(element.value) || 0;
-    });
-
-    $("poTotal").textContent =
-        total.toLocaleString();
-
-    $("inlineTotal").textContent =
-        total.toLocaleString();
+  $("poTotal").textContent=total.toLocaleString();
+  $("inlineTotal").textContent=total.toLocaleString();
 }
 
-qtyEls().forEach(element => {
-
-    element.addEventListener(
-        "input",
-        totalPo
-    );
+qtyEls().forEach(e=>{
+  e.addEventListener("input",totalPo);
 });
 
 /* ============================================
-   PURCHASE ORDER ITEMS
+   ITEM MANAGEMENT
 ============================================ */
 
-function renderItems() {
+function renderItems(){
+  $("itemRows").innerHTML=items.map(
+    (item,index)=>`
+      <tr>
+        <td>${esc(item.name)}</td>
+        <td>
+          ${item.mode==="size"
+            ?"Size-wise"
+            :"Not Size-wise"}
+        </td>
+        <td>
+          <button class="btn danger"
+            data-remove="${index}"
+            type="button">
+            Remove
+          </button>
+        </td>
+      </tr>
+    `
+  ).join("");
 
-    $("itemRows").innerHTML =
-        items.map((item, index) => {
+  document.querySelectorAll("[data-remove]")
+    .forEach(button=>{
+      button.onclick=()=>{
+        if(!canEdit())return;
 
-            return `
-                <tr>
-                    <td>${esc(item.name)}</td>
-                    <td>
-                        ${
-                            item.mode === "size"
-                            ? "Size-wise"
-                            : "Not Size-wise"
-                        }
-                    </td>
-                    <td>
-                        <button
-                            class="btn danger"
-                            data-remove="${index}">
-                            Remove
-                        </button>
-                    </td>
-                </tr>
-            `;
+        items.splice(
+          Number(button.dataset.remove),
+          1
+        );
 
-        }).join("");
-
-    document.querySelectorAll("[data-remove]")
-        .forEach(button => {
-
-            button.onclick = () => {
-
-                items.splice(
-                    Number(button.dataset.remove),
-                    1
-                );
-
-                renderItems();
-            };
-        });
+        renderItems();
+      };
+    });
 }
 
-$("addItem").onclick = () => {
+$("addItem").onclick=()=>{
+  if(!canEdit())return;
 
-    if (currentRole === "viewer") return;
+  const name=$("itemName").value.trim();
+  const mode=$("itemMode").value;
 
-    const name =
-        $("itemName").value.trim();
+  if(!name){
+    showMessage(
+      "poMsg",
+      "Enter an item name.",
+      true
+    );
+    return;
+  }
 
-    const mode =
-        $("itemMode").value;
+  if(items.some(i=>norm(i.name)===norm(name))){
+    showMessage(
+      "poMsg",
+      "This item already exists.",
+      true
+    );
+    return;
+  }
 
-    if (!name) {
-
-        showMessage(
-            "poMsg",
-            "Enter item name.",
-            true
-        );
-
-        return;
-    }
-
-    if (
-        items.some(
-            item => norm(item.name) === norm(name)
-        )
-    ) {
-
-        showMessage(
-            "poMsg",
-            "This item already exists.",
-            true
-        );
-
-        return;
-    }
-
-    items.push({
-        name,
-        mode
-    });
-
-    $("itemName").value = "";
-
-    renderItems();
+  items.push({name,mode});
+  $("itemName").value="";
+  renderItems();
 };
 
 /* ============================================
    SUGGESTIONS
 ============================================ */
 
-function suggestions() {
+function suggestions(){
+  const fields=[
+    ["buyers","buyer"],
+    ["styles","style"],
+    ["colours","colour"],
+    ["ponums","po"]
+  ];
 
-    const fields = [
-        ["buyers", "buyer"],
-        ["styles", "style"],
-        ["colours", "colour"],
-        ["ponums", "po"]
+  fields.forEach(([id,field])=>{
+    const values=[
+      ...new Set(store.pos.map(p=>p[field]))
     ];
 
-    fields.forEach(([id, field]) => {
+    $(id).innerHTML=values.map(v=>
+      `<option value="${esc(v)}"></option>`
+    ).join("");
+  });
 
-        const values = [
-            ...new Set(
-                store.pos.map(p => p[field])
-            )
-        ];
+  const names=[
+    ...new Set(
+      store.pos.flatMap(
+        p=>p.items.map(i=>i.name)
+      )
+    )
+  ];
 
-        $(id).innerHTML =
-            values.map(value =>
-                `<option value="${esc(value)}"></option>`
-            ).join("");
-    });
-
-    const names = [
-        ...new Set(
-            store.pos.flatMap(
-                p => p.items.map(i => i.name)
-            )
-        )
-    ];
-
-    $("itemNames").innerHTML =
-        names.map(name =>
-            `<option value="${esc(name)}"></option>`
-        ).join("");
+  $("itemNames").innerHTML=names.map(v=>
+    `<option value="${esc(v)}"></option>`
+  ).join("");
 }
 
 /* ============================================
-   DUPLICATE PO CHECK
+   DUPLICATE CHECK
 ============================================ */
 
-function poKey(p) {
-
-    return [
-        p.buyer,
-        p.style,
-        p.colour,
-        p.po
-    ].map(norm).join("|");
+function poKey(p){
+  return [
+    p.buyer,
+    p.style,
+    p.colour,
+    p.po
+  ].map(norm).join("|");
 }
 
-function findPo() {
+function findPo(){
+  const candidate={
+    buyer:$("buyer").value,
+    style:$("style").value,
+    colour:$("colour").value,
+    po:$("ponum").value
+  };
 
-    const candidate = {
-        buyer: $("buyer").value,
-        style: $("style").value,
-        colour: $("colour").value,
-        po: $("ponum").value
-    };
+  return store.pos.find(
+    p=>poKey(p)===poKey(candidate)
+  );
+}
 
-    return store.pos.find(
-        p => poKey(p) === poKey(candidate)
+function updatePoLock(){
+  const duplicate=Boolean(findPo());
+
+  $("savePo").disabled=
+    !canEdit() ||
+    !cloudReady ||
+    savingPo ||
+    duplicate;
+
+  if(duplicate){
+    showMessage(
+      "poMsg",
+      "Duplicate Purchase Order. Saving blocked.",
+      true
     );
+  }
 }
 
-function updatePoLock() {
-
-    const duplicate = Boolean(findPo());
-
-    $("savePo").disabled =
-        duplicate ||
-        currentRole === "viewer";
-
-    if (duplicate) {
-
-        showMessage(
-            "poMsg",
-            "Duplicate Purchase Order. Saving blocked.",
-            true
-        );
-    }
-}
-
-[
-    "buyer",
-    "style",
-    "colour",
-    "ponum"
-].forEach(id => {
-
+["buyer","style","colour","ponum"]
+  .forEach(id=>{
     $(id).addEventListener(
-        "input",
-        updatePoLock
+      "input",
+      updatePoLock
     );
-});
+  });
 
 /* ============================================
-   SAVE PURCHASE ORDER
+   LOAD CLOUD PURCHASE ORDERS
 ============================================ */
 
-$("savePo").onclick = () => {
+async function loadCloudPurchaseOrders(){
+  cloudReady=false;
+  updatePoLock();
 
-    if (
-        currentRole !== "admin" &&
-        currentRole !== "reporter"
-    ) return;
+  try{
+    const result=await callBackend(
+      "GET",
+      "/purchase-orders"
+    );
 
-    if (findPo()) {
-
-        updatePoLock();
-        return;
+    if(!Array.isArray(result.purchaseOrders)){
+      throw new Error(
+        "Invalid Purchase Order response."
+      );
     }
 
-    const p = {
+    store.pos=result.purchaseOrders.map(p=>({
+      id:p.id,
+      date:p.date,
+      buyer:p.buyer,
+      style:p.style,
+      colour:p.colour,
+      po:p.po,
 
-        id: crypto.randomUUID(),
+      sizes:p.sizes.map(s=>s.size),
+      qty:p.sizes.map(s=>s.quantity),
 
-        date: $("poDate").value,
+      items:p.items.map(i=>({
+        name:i.name,
+        mode:i.mode
+      }))
+    }));
 
-        buyer: $("buyer").value.trim(),
-
-        style: $("style").value.trim(),
-
-        colour: $("colour").value.trim(),
-
-        po: $("ponum").value.trim(),
-
-        sizes: [],
-
-        qty: [],
-
-        items: items.map(item => ({
-            ...item
-        }))
-    };
-
-    if (
-        !p.date ||
-        !p.buyer ||
-        !p.style ||
-        !p.colour ||
-        !p.po
-    ) {
-
-        showMessage(
-            "poMsg",
-            "Complete all Purchase Order information.",
-            true
-        );
-
-        return;
-    }
-
-    const seen = new Set();
-
-    for (let i = 0; i < 12; i++) {
-
-        const size =
-            sizeEls()[i].value.trim();
-
-        const raw =
-            qtyEls()[i].value.trim();
-
-        if (!size && raw) {
-
-            showMessage(
-                "poMsg",
-                "Enter a size name for every quantity.",
-                true
-            );
-
-            return;
-        }
-
-        if (size) {
-
-            if (seen.has(norm(size))) {
-
-                showMessage(
-                    "poMsg",
-                    "Duplicate size: " + size,
-                    true
-                );
-
-                return;
-            }
-
-            seen.add(norm(size));
-
-            const qty = number(raw || 0);
-
-            if (qty === null) {
-
-                showMessage(
-                    "poMsg",
-                    "Invalid order quantity.",
-                    true
-                );
-
-                return;
-            }
-
-            p.sizes.push(size);
-            p.qty.push(qty);
-        }
-    }
-
-    const total =
-        p.qty.reduce((a, b) => a + b, 0);
-
-    if (
-        !p.sizes.length ||
-        total <= 0 ||
-        !p.items.length
-    ) {
-
-        showMessage(
-            "poMsg",
-            "Enter sizes, order quantities and items.",
-            true
-        );
-
-        return;
-    }
-
-    store.pos.push(p);
-
-    persist();
-
+    cloudReady=true;
     refreshAll();
 
     showMessage(
-        "poMsg",
-        "Saved in local demonstration storage only."
+      "poMsg",
+      "Cloud Purchase Orders loaded successfully."
     );
 
-    $("savePo").disabled = true;
+    return true;
+
+  }catch(err){
+    cloudReady=false;
+    updatePoLock();
+
+    showMessage(
+      "poMsg",
+      "Cloud connection failed: "+err.message,
+      true
+    );
+
+    return false;
+  }
+}
+
+$("reloadPo").onclick=async()=>{
+  await loadCloudPurchaseOrders();
+};
+
+/* ============================================
+   SAVE PURCHASE ORDER TO APPWRITE
+============================================ */
+
+$("savePo").onclick=async()=>{
+  if(!canEdit() || !cloudReady || savingPo)return;
+
+  if(findPo()){
+    updatePoLock();
+    return;
+  }
+
+  const p={
+    date:$("poDate").value,
+    buyer:$("buyer").value.trim(),
+    style:$("style").value.trim(),
+    colour:$("colour").value.trim(),
+    po:$("ponum").value.trim(),
+    sizes:[],
+    qty:[],
+    items:items.map(i=>({...i}))
+  };
+
+  if(
+    !p.date ||
+    !p.buyer ||
+    !p.style ||
+    !p.colour ||
+    !p.po
+  ){
+    showMessage(
+      "poMsg",
+      "Date, Buyer, Style, Colour and PO are required.",
+      true
+    );
+    return;
+  }
+
+  const seen=new Set();
+
+  for(let i=0;i<12;i++){
+    const size=sizeEls()[i].value.trim();
+    const raw=qtyEls()[i].value.trim();
+
+    if(!size && raw){
+      showMessage(
+        "poMsg",
+        "Enter a size name for every quantity.",
+        true
+      );
+      return;
+    }
+
+    if(size){
+      if(seen.has(norm(size))){
+        showMessage(
+          "poMsg",
+          "Duplicate size: "+size,
+          true
+        );
+        return;
+      }
+
+      seen.add(norm(size));
+
+      const qty=number(raw||0);
+
+      if(qty===null){
+        showMessage(
+          "poMsg",
+          "Invalid size-wise quantity.",
+          true
+        );
+        return;
+      }
+
+      p.sizes.push(size);
+      p.qty.push(qty);
+    }
+  }
+
+  const total=p.qty.reduce(
+    (sum,qty)=>sum+qty,
+    0
+  );
+
+  if(!p.sizes.length || total<=0){
+    showMessage(
+      "poMsg",
+      "Enter at least one size and a positive total quantity.",
+      true
+    );
+    return;
+  }
+
+  const payload={
+    date:p.date,
+    buyer:p.buyer,
+    style:p.style,
+    colour:p.colour,
+    po:p.po,
+
+    sizes:p.sizes.map((size,index)=>({
+      size,
+      quantity:p.qty[index]
+    })),
+
+    items:p.items.map(i=>({
+      name:i.name,
+      mode:i.mode
+    }))
+  };
+
+  savingPo=true;
+  updatePoLock();
+
+  showMessage(
+    "poMsg",
+    "Saving Purchase Order to Appwrite Cloud..."
+  );
+
+  try{
+    const result=await callBackend(
+      "POST",
+      "/purchase-orders",
+      payload
+    );
+
+    const loaded=await loadCloudPurchaseOrders();
+
+    if(loaded){
+      showMessage(
+        "poMsg",
+        "Purchase Order saved successfully. Total: "+
+        total.toLocaleString()
+      );
+    }else{
+      showMessage(
+        "poMsg",
+        "The backend reported a successful save, but refreshing the cloud records failed. Check Appwrite before retrying.",
+        true
+      );
+    }
+
+    console.log(
+      "Purchase Order ID:",
+      result.purchaseOrderId
+    );
+
+  }catch(err){
+    showMessage(
+      "poMsg",
+      "Save failed: "+err.message,
+      true
+    );
+  }finally{
+    savingPo=false;
+    updatePoLock();
+  }
 };
 
 /* ============================================
    NEW PURCHASE ORDER
 ============================================ */
 
-$("newPo").onclick = () => {
+$("newPo").onclick=()=>{
+  if(!canEdit())return;
 
-    $("poDate").value = today();
+  $("poDate").value=today();
 
-    [
-        "buyer",
-        "style",
-        "colour",
-        "ponum",
-        "itemName"
-    ].forEach(id => {
-        $(id).value = "";
-    });
+  [
+    "buyer",
+    "style",
+    "colour",
+    "ponum",
+    "itemName"
+  ].forEach(id=>{
+    $(id).value="";
+  });
 
-    sizeEls().forEach(e => e.value = "");
-    qtyEls().forEach(e => e.value = "");
+  sizeEls().forEach(e=>e.value="");
+  qtyEls().forEach(e=>e.value="");
 
-    items = [];
-
-    renderItems();
-    totalPo();
-    updatePoLock();
+  items=[];
+  renderItems();
+  totalPo();
+  updatePoLock();
 };
 
 /* ============================================
    SAVED PURCHASE ORDERS
 ============================================ */
 
-function refreshSaved() {
+function refreshSaved(){
+  $("savedPos").innerHTML=
+    store.pos.slice().reverse().map(p=>{
+      const total=p.qty.reduce(
+        (a,b)=>a+b,
+        0
+      );
 
-    $("savedPos").innerHTML =
-        store.pos.slice().reverse()
-        .map(p => {
-
-            const total =
-                p.qty.reduce((a, b) => a + b, 0);
-
-            return `
-                <tr>
-                    <td>${esc(p.date)}</td>
-                    <td>${esc(p.buyer)}</td>
-                    <td>${esc(p.style)}</td>
-                    <td>${esc(p.colour)}</td>
-                    <td>${esc(p.po)}</td>
-                    <td>${total.toLocaleString()}</td>
-                    <td>${p.items.length}</td>
-                </tr>
-            `;
-
-        }).join("") ||
-        '<tr><td colspan="7">No records</td></tr>';
+      return `
+        <tr>
+          <td>${esc(p.date)}</td>
+          <td>${esc(p.buyer)}</td>
+          <td>${esc(p.style)}</td>
+          <td>${esc(p.colour)}</td>
+          <td>${esc(p.po)}</td>
+          <td>${total.toLocaleString()}</td>
+          <td>${p.items.length}</td>
+        </tr>
+      `;
+    }).join("") ||
+    '<tr><td colspan="7">No cloud records loaded.</td></tr>';
 }
 
 /* ============================================
    RECEIVED / DELIVERED SELECTION
 ============================================ */
 
-function unique(values) {
-
-    return [...new Set(values)].sort();
+function unique(values){
+  return [...new Set(values)].sort();
 }
 
-function setOptions(id, values, selected) {
+function setOptions(id,values,selected){
+  const element=$(id);
 
-    const element = $(id);
+  const previous=
+    selected===undefined
+      ?element.value
+      :selected;
 
-    const previous =
-        selected === undefined
-        ? element.value
-        : selected;
+  element.innerHTML=
+    '<option value="">Select...</option>'+
+    values.map(v=>
+      `<option value="${esc(v)}">${esc(v)}</option>`
+    ).join("");
 
-    element.innerHTML =
-        '<option value="">Select...</option>' +
-        values.map(value =>
-            `<option value="${esc(value)}">${esc(value)}</option>`
-        ).join("");
-
-    if (values.includes(previous)) {
-        element.value = previous;
-    }
+  if(values.includes(previous)){
+    element.value=previous;
+  }
 }
 
-function refreshMovement() {
+function refreshMovement(){
+  const buyer=$("mBuyer").value;
+  const style=$("mStyle").value;
+  const colour=$("mColour").value;
+  const po=$("mPo").value;
+  const item=$("mItem").value;
 
-    const buyer = $("mBuyer").value;
-    const style = $("mStyle").value;
-    const colour = $("mColour").value;
-    const po = $("mPo").value;
-
-    setOptions(
-        "mBuyer",
-        unique(store.pos.map(p => p.buyer)),
-        buyer
-    );
-
-    const a = store.pos.filter(
-        p => p.buyer === $("mBuyer").value
-    );
-
-    setOptions(
-        "mStyle",
-        unique(a.map(p => p.style)),
-        style
-    );
-
-    const b = a.filter(
-        p => p.style === $("mStyle").value
-    );
-
-    setOptions(
-        "mColour",
-        unique(b.map(p => p.colour)),
-        colour
-    );
-
-    const c = b.filter(
-        p => p.colour === $("mColour").value
-    );
-
-    setOptions(
-        "mPo",
-        unique(c.map(p => p.po)),
-        po
-    );
-
-    activePo = c.find(
-        p => p.po === $("mPo").value
-    ) || null;
-
-    setOptions(
-        "mItem",
-        activePo
-            ? activePo.items.map(i => i.name)
-            : []
-    );
-
-    renderMovementEditor();
-}
-
-[
+  setOptions(
     "mBuyer",
+    unique(store.pos.map(p=>p.buyer)),
+    buyer
+  );
+
+  const a=store.pos.filter(
+    p=>p.buyer===$("mBuyer").value
+  );
+
+  setOptions(
     "mStyle",
+    unique(a.map(p=>p.style)),
+    style
+  );
+
+  const b=a.filter(
+    p=>p.style===$("mStyle").value
+  );
+
+  setOptions(
     "mColour",
-    "mPo"
-].forEach(id => {
+    unique(b.map(p=>p.colour)),
+    colour
+  );
 
-    $(id).onchange = () => {
+  const c=b.filter(
+    p=>p.colour===$("mColour").value
+  );
 
-        if (id === "mBuyer") {
+  setOptions(
+    "mPo",
+    unique(c.map(p=>p.po)),
+    po
+  );
 
-            ["mStyle", "mColour", "mPo"]
-                .forEach(k => $(k).value = "");
-        }
+  activePo=c.find(
+    p=>p.po===$("mPo").value
+  )||null;
 
-        if (id === "mStyle") {
+  setOptions(
+    "mItem",
+    activePo
+      ?activePo.items.map(i=>i.name)
+      :[],
+    item
+  );
 
-            ["mColour", "mPo"]
-                .forEach(k => $(k).value = "");
-        }
-
-        if (id === "mColour") {
-            $("mPo").value = "";
-        }
-
-        refreshMovement();
-    };
-});
-
-function chosenItem() {
-
-    return activePo?.items.find(
-        i => i.name === $("mItem").value
-    );
+  renderMovementEditor();
 }
 
-$("mItem").onchange = renderMovementEditor;
+["mBuyer","mStyle","mColour","mPo"]
+  .forEach(id=>{
+    $(id).onchange=()=>{
+      if(id==="mBuyer"){
+        ["mStyle","mColour","mPo"]
+          .forEach(k=>$(k).value="");
+      }
+
+      if(id==="mStyle"){
+        ["mColour","mPo"]
+          .forEach(k=>$(k).value="");
+      }
+
+      if(id==="mColour"){
+        $("mPo").value="";
+      }
+
+      refreshMovement();
+    };
+  });
+
+function chosenItem(){
+  return activePo?.items.find(
+    i=>i.name===$("mItem").value
+  );
+}
+
+$("mItem").onchange=renderMovementEditor;
 
 /* ============================================
-   MOVEMENT QUANTITY EDITOR
+   MOVEMENT EDITOR
 ============================================ */
 
-function renderMovementEditor() {
+function renderMovementEditor(){
+  const item=chosenItem();
 
-    const item = chosenItem();
+  $("mMode").value=item
+    ?item.mode==="size"
+      ?"Size-wise"
+      :"Not Size-wise"
+    :"";
 
-    $("mMode").value =
-        item
-        ? item.mode === "size"
-            ? "Size-wise"
-            : "Not Size-wise"
-        : "";
+  if(!item){
+    $("movementEditor").innerHTML=
+      '<p class="note">Select an existing PO and item. If the PO has no items, items must be added through the future PO editing feature.</p>';
 
-    if (!item) {
-
-        $("movementEditor").innerHTML =
-            '<p class="note">Select an existing PO and item.</p>';
-
-        $("mTotal").textContent = "0";
-
-        checkMoveDuplicate();
-
-        return;
-    }
-
-    if (item.mode === "size") {
-
-        $("movementEditor").innerHTML = `
-            <div class="tablewrap">
-            <table>
-                <thead>
-                <tr>
-                    <th>Size</th>
-                    ${
-                        activePo.sizes.map(
-                            s => `<th>${esc(s)}</th>`
-                        ).join("")
-                    }
-                    <th>Total</th>
-                </tr>
-                </thead>
-
-                <tbody>
-                <tr>
-                    <th>Quantity</th>
-                    ${
-                        activePo.sizes.map(
-                            (s, i) =>
-                            `<td>
-                                <input
-                                    data-mqty="${i}"
-                                    type="number"
-                                    min="0"
-                                    step="1">
-                            </td>`
-                        ).join("")
-                    }
-                    <td id="movementSum">0</td>
-                </tr>
-                </tbody>
-            </table>
-            </div>
-        `;
-
-    } else {
-
-        $("movementEditor").innerHTML = `
-            <div style="max-width:250px">
-                <label>Item Quantity</label>
-                <input
-                    data-mqty="0"
-                    type="number"
-                    min="0"
-                    step="1">
-            </div>
-        `;
-    }
-
-    document.querySelectorAll("[data-mqty]")
-        .forEach(element => {
-
-            element.oninput = movementTotal;
-        });
-
-    movementTotal();
-
+    $("mTotal").textContent="0";
     checkMoveDuplicate();
+    return;
+  }
+
+  if(item.mode==="size"){
+    $("movementEditor").innerHTML=`
+      <div class="tablewrap">
+      <table>
+      <thead>
+      <tr>
+      <th>Size</th>
+      ${activePo.sizes.map(s=>
+        `<th>${esc(s)}</th>`
+      ).join("")}
+      <th>Total</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr>
+      <th>Quantity</th>
+      ${activePo.sizes.map((s,i)=>`
+        <td>
+        <input data-mqty="${i}"
+          type="number"
+          min="0"
+          step="1">
+        </td>
+      `).join("")}
+      <td id="movementSum">0</td>
+      </tr>
+      </tbody>
+      </table>
+      </div>
+    `;
+  }else{
+    $("movementEditor").innerHTML=`
+      <div style="max-width:250px">
+      <label>Item Quantity</label>
+      <input data-mqty="0"
+        type="number"
+        min="0"
+        step="1">
+      </div>
+    `;
+  }
+
+  document.querySelectorAll("[data-mqty]")
+    .forEach(e=>{
+      e.oninput=movementTotal;
+    });
+
+  movementTotal();
+  checkMoveDuplicate();
 }
 
-function movementValues() {
-
-    return [
-        ...document.querySelectorAll("[data-mqty]")
-    ].map(element =>
-        number(element.value.trim() || 0)
-    );
+function movementValues(){
+  return [
+    ...document.querySelectorAll("[data-mqty]")
+  ].map(e=>number(e.value.trim()||0));
 }
 
-function movementTotal() {
+function movementTotal(){
+  const values=movementValues();
 
-    const values = movementValues();
+  const total=values.reduce(
+    (a,b)=>a+(b||0),
+    0
+  );
 
-    const total =
-        values.reduce(
-            (a, b) => a + (b || 0),
-            0
-        );
+  $("mTotal").textContent=total.toLocaleString();
 
-    $("mTotal").textContent =
-        total.toLocaleString();
-
-    if ($("movementSum")) {
-
-        $("movementSum").textContent =
-            total.toLocaleString();
-    }
+  if($("movementSum")){
+    $("movementSum").textContent=
+      total.toLocaleString();
+  }
 }
 
 /* ============================================
    MOVEMENT DUPLICATE CHECK
 ============================================ */
 
-function moveKey(m) {
-
-    return [
-        m.poId,
-        m.item,
-        m.date,
-        m.type
-    ].map(norm).join("|");
+function moveKey(m){
+  return [
+    m.poId,
+    m.item,
+    m.date,
+    m.type
+  ].map(norm).join("|");
 }
 
-function proposedMove() {
-
-    return {
-        poId: activePo?.id,
-        item: $("mItem").value,
-        date: $("mDate").value,
-        type: $("mType").value
-    };
+function proposedMove(){
+  return {
+    poId:activePo?.id,
+    item:$("mItem").value,
+    date:$("mDate").value,
+    type:$("mType").value
+  };
 }
 
-function checkMoveDuplicate() {
+function checkMoveDuplicate(){
+  const item=chosenItem();
 
-    const item = chosenItem();
+  const duplicate=Boolean(
+    activePo &&
+    item &&
+    store.moves.some(
+      m=>moveKey(m)===moveKey(proposedMove())
+    )
+  );
 
-    const duplicate =
-        activePo &&
-        item &&
-        store.moves.some(
-            m => moveKey(m) === moveKey(proposedMove())
-        );
+  $("saveMovement").disabled=
+    !canEdit() ||
+    duplicate ||
+    !activePo ||
+    !item;
 
-    $("saveMovement").disabled =
-        Boolean(duplicate) ||
-        !activePo ||
-        !item ||
-        currentRole === "viewer";
-
-    if (duplicate) {
-
-        showMessage(
-            "mMsg",
-            "Duplicate transaction. Saving blocked.",
-            true
-        );
-    }
+  if(duplicate){
+    showMessage(
+      "mMsg",
+      "Duplicate demo transaction. Saving blocked.",
+      true
+    );
+  }
 }
 
-$("mDate").onchange = checkMoveDuplicate;
-$("mType").onchange = checkMoveDuplicate;
+$("mDate").onchange=checkMoveDuplicate;
+$("mType").onchange=checkMoveDuplicate;
 
-$("clearMovement").onclick = () => {
+$("clearMovement").onclick=()=>{
+  document.querySelectorAll("[data-mqty]")
+    .forEach(e=>e.value="");
 
-    document.querySelectorAll("[data-mqty]")
-        .forEach(e => e.value = "");
-
-    movementTotal();
+  movementTotal();
 };
 
 /* ============================================
-   SAVE MOVEMENT
+   SAVE LOCAL DEMO MOVEMENT
 ============================================ */
 
-$("saveMovement").onclick = () => {
+$("saveMovement").onclick=()=>{
+  if(!canEdit())return;
 
-    if (
-        currentRole !== "admin" &&
-        currentRole !== "reporter"
-    ) return;
+  const item=chosenItem();
+  const movement=proposedMove();
 
-    const item = chosenItem();
-
-    const movement = proposedMove();
-
-    if (
-        !activePo ||
-        !item ||
-        !movement.date
-    ) {
-
-        showMessage(
-            "mMsg",
-            "Select PO, item and date.",
-            true
-        );
-
-        return;
-    }
-
-    if (
-        store.moves.some(
-            m => moveKey(m) === moveKey(movement)
-        )
-    ) {
-
-        checkMoveDuplicate();
-        return;
-    }
-
-    const values = movementValues();
-
-    if (
-        !values.length ||
-        values.some(v => v === null) ||
-        values.every(v => v === 0)
-    ) {
-
-        showMessage(
-            "mMsg",
-            "Enter valid positive quantities.",
-            true
-        );
-
-        return;
-    }
-
-    movement.values = values;
-
-    movement.id = crypto.randomUUID();
-
-    store.moves.push(movement);
-
-    persist();
-
-    renderTransactions();
-
-    searchHistory();
-
-    checkMoveDuplicate();
-
+  if(!activePo || !item || !movement.date){
     showMessage(
-        "mMsg",
-        "Saved in local demonstration storage only."
+      "mMsg",
+      "Select PO, item and date.",
+      true
     );
+    return;
+  }
+
+  if(store.moves.some(
+    m=>moveKey(m)===moveKey(movement)
+  )){
+    checkMoveDuplicate();
+    return;
+  }
+
+  const values=movementValues();
+
+  if(
+    !values.length ||
+    values.some(v=>v===null) ||
+    values.every(v=>v===0)
+  ){
+    showMessage(
+      "mMsg",
+      "Enter valid positive quantities.",
+      true
+    );
+    return;
+  }
+
+  movement.values=values;
+  movement.id=crypto.randomUUID();
+
+  store.moves.push(movement);
+  persistDemoMovements();
+
+  renderTransactions();
+  searchHistory();
+  checkMoveDuplicate();
+
+  showMessage(
+    "mMsg",
+    "Saved locally for demonstration only. Not saved to Appwrite Cloud."
+  );
 };
 
 /* ============================================
    REPORT HISTORY
 ============================================ */
 
-function renderTransactions() {
+function renderTransactions(){
+  const date=$("txDate").value;
+  const query=norm($("txSearch").value);
+  const type=$("txType").value;
 
-    const date = $("txDate").value;
+  const records=store.moves.map(m=>({
+    m,
+    p:store.pos.find(p=>p.id===m.poId)
+  }))
+  .filter(x=>x.p)
+  .filter(({m,p})=>
+    (!date || m.date===date) &&
+    (!type || m.type===type) &&
+    (
+      !query ||
+      [
+        p.buyer,
+        p.style,
+        p.colour,
+        p.po,
+        m.item
+      ].some(v=>norm(v).includes(query))
+    )
+  )
+  .sort((a,b)=>b.m.date.localeCompare(a.m.date));
 
-    const query = norm($("txSearch").value);
-
-    const type = $("txType").value;
-
-    const records = store.moves.map(m => ({
-        m,
-        p: store.pos.find(p => p.id === m.poId)
-    }))
-    .filter(x => x.p)
-    .filter(({m, p}) => {
-
-        return (
-            (!date || m.date === date) &&
-            (!type || m.type === type) &&
-            (
-                !query ||
-                [
-                    p.buyer,
-                    p.style,
-                    p.colour,
-                    p.po,
-                    m.item
-                ].some(v => norm(v).includes(query))
-            )
-        );
-    })
-    .sort((a, b) =>
-        b.m.date.localeCompare(a.m.date)
+  $("txRows").innerHTML=records.map(({m,p})=>{
+    const item=p.items.find(
+      i=>i.name===m.item
     );
 
-    $("txRows").innerHTML =
-        records.map(({m, p}) => {
+    const labels=item?.mode==="size"
+      ?p.sizes
+      :["Overall"];
 
-            const item = p.items.find(
-                i => i.name === m.item
-            );
+    const quantities=m.values.map((v,i)=>
+      esc(labels[i]||"")+": "+
+      Number(v).toLocaleString()
+    ).join(" | ");
 
-            const labels =
-                item?.mode === "size"
-                ? p.sizes
-                : ["Overall"];
+    const total=m.values.reduce(
+      (a,b)=>a+b,
+      0
+    );
 
-            const quantities =
-                m.values.map((v, i) =>
-                    esc(labels[i] || "") +
-                    ": " +
-                    Number(v).toLocaleString()
-                ).join(" | ");
-
-            const total =
-                m.values.reduce(
-                    (a, b) => a + b,
-                    0
-                );
-
-            return `
-                <tr>
-                    <td>${esc(m.date)}</td>
-                    <td>${esc(m.type)}</td>
-                    <td>${esc(p.buyer)}</td>
-                    <td>${esc(p.style)}</td>
-                    <td>${esc(p.colour)}</td>
-                    <td>${esc(p.po)}</td>
-                    <td>${esc(m.item)}</td>
-                    <td>${quantities}</td>
-                    <td>${total.toLocaleString()}</td>
-                </tr>
-            `;
-
-        }).join("") ||
-        '<tr><td colspan="9">No records found.</td></tr>';
+    return `
+      <tr>
+      <td>${esc(m.date)}</td>
+      <td>${esc(m.type)}</td>
+      <td>${esc(p.buyer)}</td>
+      <td>${esc(p.style)}</td>
+      <td>${esc(p.colour)}</td>
+      <td>${esc(p.po)}</td>
+      <td>${esc(m.item)}</td>
+      <td>${quantities}</td>
+      <td>${total.toLocaleString()}</td>
+      </tr>
+    `;
+  }).join("") ||
+  '<tr><td colspan="9">No matching demo records.</td></tr>';
 }
 
-["txDate", "txSearch", "txType"]
-    .forEach(id => {
+["txDate","txSearch","txType"]
+  .forEach(id=>{
+    $(id).addEventListener(
+      "input",
+      renderTransactions
+    );
+  });
 
-        $(id).addEventListener(
-            "input",
-            renderTransactions
-        );
-    });
+$("txClear").onclick=()=>{
+  ["txDate","txSearch","txType"]
+    .forEach(id=>$(id).value="");
 
-$("txClear").onclick = () => {
-
-    ["txDate", "txSearch", "txType"]
-        .forEach(id => $(id).value = "");
-
-    renderTransactions();
+  renderTransactions();
 };
 
 /* ============================================
    CALCULATED QUANTITY SEARCH
 ============================================ */
 
-function searchHistory() {
+function searchHistory(){
+  const filters={
+    date:$("hDate").value,
+    buyer:norm($("hBuyer").value),
+    style:norm($("hStyle").value),
+    colour:norm($("hColour").value),
+    po:norm($("hPo").value)
+  };
 
-    const filters = {
+  const matches=store.pos.filter(p=>{
+    const fieldsMatch=[
+      "buyer",
+      "style",
+      "colour",
+      "po"
+    ].every(key=>
+      !filters[key] ||
+      norm(p[key]).includes(filters[key])
+    );
 
-        date: $("hDate").value,
+    const dateMatch=
+      !filters.date ||
+      store.moves.some(
+        m=>m.poId===p.id &&
+           m.date===filters.date
+      );
 
-        buyer: norm($("hBuyer").value),
+    return fieldsMatch && dateMatch;
+  });
 
-        style: norm($("hStyle").value),
+  $("historyMatches").innerHTML=
+    matches.map(p=>{
+      const count=store.moves.filter(
+        m=>m.poId===p.id
+      ).length;
 
-        colour: norm($("hColour").value),
+      return `
+        <tr>
+        <td>${esc(p.buyer)}</td>
+        <td>${esc(p.style)}</td>
+        <td>${esc(p.colour)}</td>
+        <td>${esc(p.po)}</td>
+        <td>${count}</td>
+        <td>
+        <button class="btn light"
+          data-open="${esc(p.id)}"
+          type="button">
+          View Report
+        </button>
+        </td>
+        </tr>
+      `;
+    }).join("") ||
+    '<tr><td colspan="6">No matching records.</td></tr>';
 
-        po: norm($("hPo").value)
-    };
-
-    const matches = store.pos.filter(p => {
-
-        const fieldsMatch =
-            ["buyer", "style", "colour", "po"]
-            .every(key =>
-                !filters[key] ||
-                norm(p[key]).includes(filters[key])
-            );
-
-        const dateMatch =
-            !filters.date ||
-            store.moves.some(
-                m =>
-                    m.poId === p.id &&
-                    m.date === filters.date
-            );
-
-        return fieldsMatch && dateMatch;
+  document.querySelectorAll("[data-open]")
+    .forEach(button=>{
+      button.onclick=()=>{
+        selectedHistory=button.dataset.open;
+        renderHistory();
+      };
     });
 
-    $("historyMatches").innerHTML =
-        matches.map(p => {
-
-            const count =
-                store.moves.filter(
-                    m => m.poId === p.id
-                ).length;
-
-            return `
-                <tr>
-                    <td>${esc(p.buyer)}</td>
-                    <td>${esc(p.style)}</td>
-                    <td>${esc(p.colour)}</td>
-                    <td>${esc(p.po)}</td>
-                    <td>${count}</td>
-                    <td>
-                        <button
-                            class="btn light"
-                            data-open="${esc(p.id)}">
-                            View Report
-                        </button>
-                    </td>
-                </tr>
-            `;
-
-        }).join("") ||
-        '<tr><td colspan="6">No matching records.</td></tr>';
-
-    document.querySelectorAll("[data-open]")
-        .forEach(button => {
-
-            button.onclick = () => {
-
-                selectedHistory =
-                    button.dataset.open;
-
-                renderHistory();
-            };
-        });
+  if(
+    selectedHistory &&
+    !matches.some(p=>p.id===selectedHistory)
+  ){
+    selectedHistory=null;
+    $("reportBody").innerHTML=
+      '<p class="muted">Select a Purchase Order.</p>';
+  }
 }
 
-$("searchHistory").onclick = searchHistory;
+$("searchHistory").onclick=searchHistory;
 
-$("resetHistory").onclick = () => {
+$("resetHistory").onclick=()=>{
+  [
+    "hDate",
+    "hBuyer",
+    "hStyle",
+    "hColour",
+    "hPo"
+  ].forEach(id=>$(id).value="");
 
-    [
-        "hDate",
-        "hBuyer",
-        "hStyle",
-        "hColour",
-        "hPo"
-    ].forEach(id => $(id).value = "");
-
-    searchHistory();
+  searchHistory();
 };
 
 /* ============================================
    CALCULATED QUANTITY REPORT
 ============================================ */
 
-function renderHistory() {
+function renderHistory(){
+  const p=store.pos.find(
+    x=>x.id===selectedHistory
+  );
 
-    const p = store.pos.find(
-        x => x.id === selectedHistory
+  if(!p)return;
+
+  const total=values=>
+    values.reduce((a,b)=>a+b,0);
+
+  const cells=values=>
+    values.map(v=>
+      `<td>${Number(v).toLocaleString()}</td>`
+    ).join("");
+
+  let output=`
+    <div class="reportTitle">
+    <h2>Trims & Accessories Item Movement Report</h2>
+    <b>Buyer:</b> ${esc(p.buyer)}
+    &nbsp;
+    <b>Style:</b> ${esc(p.style)}
+    &nbsp;
+    <b>Colour:</b> ${esc(p.colour)}
+    &nbsp;
+    <b>PO:</b> ${esc(p.po)}
+    <br>
+    <span class="muted">
+    Order Date: ${esc(p.date)}
+    </span>
+    </div>
+  `;
+
+  if(!p.items.length){
+    output+=`
+      <p class="note">
+      No trims/accessories items have been added
+      to this Purchase Order.
+      </p>
+    `;
+  }
+
+  for(const item of p.items){
+    const moves=store.moves.filter(
+      m=>m.poId===p.id &&
+         m.item===item.name
+    ).sort(
+      (a,b)=>a.date.localeCompare(b.date)
     );
 
-    if (!p) return;
+    const sizewise=item.mode==="size";
 
-    const total = values =>
-        values.reduce((a, b) => a + b, 0);
+    const headers=sizewise
+      ?p.sizes
+      :["Overall"];
 
-    const cells = values =>
-        values.map(v =>
-            `<td>${Number(v).toLocaleString()}</td>`
-        ).join("");
+    const order=sizewise
+      ?p.qty
+      :[total(p.qty)];
 
-    let output = `
-        <div class="reportTitle">
+    const received=headers.map(()=>0);
+    const delivered=headers.map(()=>0);
 
-        <h2>
-        Trims & Accessories Item Movement Report
-        </h2>
-
-        <b>Buyer:</b> ${esc(p.buyer)}
-        &nbsp;
-        <b>Style:</b> ${esc(p.style)}
-        &nbsp;
-        <b>Colour:</b> ${esc(p.colour)}
-        &nbsp;
-        <b>PO:</b> ${esc(p.po)}
-
-        <br>
-
-        <span class="muted">
-        Order Date: ${esc(p.date)}
-        </span>
-
-        </div>
+    output+=`
+      <h2 style="margin-top:25px">
+      Item: ${esc(item.name)}
+      </h2>
+      <div class="tablewrap">
+      <table>
+      <thead>
+      <tr>
+      <th>Date</th>
+      <th>Type</th>
+      ${headers.map(h=>
+        `<th>${esc(h)}</th>`
+      ).join("")}
+      <th>Total</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr>
+      <td>${esc(p.date)}</td>
+      <td><b>Order Quantity</b></td>
+      ${cells(order)}
+      <td><b>${total(order).toLocaleString()}</b></td>
+      </tr>
     `;
 
-    for (const item of p.items) {
+    for(const movement of moves){
+      const values=movement.values;
 
-        const moves = store.moves
-            .filter(m =>
-                m.poId === p.id &&
-                m.item === item.name
-            )
-            .sort((a, b) =>
-                a.date.localeCompare(b.date)
-            );
+      output+=`
+        <tr>
+        <td>${esc(movement.date)}</td>
+        <td>${esc(movement.type)}</td>
+        ${cells(values)}
+        <td>${total(values).toLocaleString()}</td>
+        </tr>
+      `;
 
-        const sizewise =
-            item.mode === "size";
-
-        const headers =
-            sizewise
-            ? p.sizes
-            : ["Overall"];
-
-        const order =
-            sizewise
-            ? p.qty
-            : [total(p.qty)];
-
-        const received =
-            headers.map(() => 0);
-
-        const delivered =
-            headers.map(() => 0);
-
-        output += `
-            <h2 style="margin-top:25px">
-            Item: ${esc(item.name)}
-            </h2>
-
-            <div class="tablewrap">
-
-            <table>
-
-            <thead>
-            <tr>
-                <th>Date</th>
-                <th>Type</th>
-
-                ${
-                    headers.map(
-                        h => `<th>${esc(h)}</th>`
-                    ).join("")
-                }
-
-                <th>Total</th>
-            </tr>
-            </thead>
-
-            <tbody>
-
-            <tr>
-                <td>${esc(p.date)}</td>
-                <td><b>Order Quantity</b></td>
-                ${cells(order)}
-                <td><b>${total(order).toLocaleString()}</b></td>
-            </tr>
-        `;
-
-        for (const movement of moves) {
-
-            const values = movement.values;
-
-            output += `
-                <tr>
-                    <td>${esc(movement.date)}</td>
-                    <td>${esc(movement.type)}</td>
-                    ${cells(values)}
-                    <td>${total(values).toLocaleString()}</td>
-                </tr>
-            `;
-
-            values.forEach((value, index) => {
-
-                if (movement.type === "Received") {
-
-                    received[index] += value;
-
-                } else {
-
-                    delivered[index] += value;
-                }
-            });
+      values.forEach((value,index)=>{
+        if(movement.type==="Received"){
+          received[index]+=value;
+        }else{
+          delivered[index]+=value;
         }
-
-        const reportRow = (label, values) => `
-            <tr class="subtotal">
-                <td></td>
-                <td>${label}</td>
-                ${cells(values)}
-                <td>${total(values).toLocaleString()}</td>
-            </tr>
-        `;
-
-        const availableStock =
-            received.map(
-                (v, i) => v - delivered[i]
-            );
-
-        const orderBalance =
-            order.map(
-                (v, i) => v - delivered[i]
-            );
-
-        output += reportRow(
-            "Total Received",
-            received
-        );
-
-        output += reportRow(
-            "Total Delivered",
-            delivered
-        );
-
-        output += reportRow(
-            "Available Stock",
-            availableStock
-        );
-
-        output += reportRow(
-            "Order Balance",
-            orderBalance
-        );
-
-        output += `
-            </tbody>
-            </table>
-            </div>
-        `;
+      });
     }
 
-    output += `
-        <p class="muted">
-        Available Stock = Received - Delivered<br>
-        Order Balance = Order Quantity - Delivered
-        </p>
+    const reportRow=(label,values)=>`
+      <tr class="subtotal">
+      <td></td>
+      <td>${label}</td>
+      ${cells(values)}
+      <td>${total(values).toLocaleString()}</td>
+      </tr>
     `;
 
-    $("reportBody").innerHTML = output;
+    const availableStock=received.map(
+      (v,i)=>v-delivered[i]
+    );
+
+    const orderBalance=order.map(
+      (v,i)=>v-delivered[i]
+    );
+
+    output+=reportRow(
+      "Total Received",
+      received
+    );
+
+    output+=reportRow(
+      "Total Delivered",
+      delivered
+    );
+
+    output+=reportRow(
+      "Available Stock",
+      availableStock
+    );
+
+    output+=reportRow(
+      "Order Balance",
+      orderBalance
+    );
+
+    output+="</tbody></table></div>";
+  }
+
+  output+=`
+    <p class="muted">
+    Available Stock = Received - Delivered<br>
+    Order Balance = Order Quantity - Delivered
+    </p>
+    <p class="muted">
+    Note: Received and Delivered quantities are
+    local demonstration records in this version.
+    </p>
+  `;
+
+  $("reportBody").innerHTML=output;
 }
 
 /* ============================================
    PDF
 ============================================ */
 
-$("printReport").onclick = () => {
+$("printReport").onclick=()=>{
+  if(!selectedHistory){
+    alert("Select a Purchase Order first.");
+    return;
+  }
 
-    if (!selectedHistory) {
-
-        alert("Select a Purchase Order first.");
-
-        return;
-    }
-
-    window.print();
+  window.print();
 };
 
 /* ============================================
    REFRESH
 ============================================ */
 
-function refreshAll() {
-
-    suggestions();
-
-    refreshSaved();
-
-    refreshMovement();
-
-    renderTransactions();
-
-    searchHistory();
-
-    updatePoLock();
+function refreshAll(){
+  suggestions();
+  refreshSaved();
+  refreshMovement();
+  renderTransactions();
+  searchHistory();
+  updatePoLock();
 }
 
 /* ============================================
    INITIAL SESSION CHECK
 ============================================ */
 
-async function initializeApp() {
+async function initializeApp(){
+  try{
+    const user=await getCurrentUser();
+    const role=getRole(user);
 
-    try {
+    if(role==="pending"){
+      showLoginScreen();
 
-        const user = await getCurrentUser();
+      showMessage(
+        "loginMessage",
+        "Your account is pending Administrator approval.",
+        true
+      );
 
-        const role = getRole(user);
-
-        if (role === "pending") {
-
-            showLoginScreen();
-
-            showMessage(
-                "loginMessage",
-                "Your account is pending Administrator approval.",
-                true
-            );
-
-            return;
-        }
-
-        showApplication(user, role);
-
-    } catch (error) {
-
-        showLoginScreen();
+      return;
     }
+
+    await showApplication(user,role);
+
+  }catch{
+    showLoginScreen();
+  }
 }
 
 initializeApp();
 
 </script>
-
 </body>
 </html>
