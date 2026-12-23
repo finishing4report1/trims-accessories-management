@@ -1441,7 +1441,8 @@ async function loadRecoveryRequests(){
     }
     body.innerHTML=requests.map(r=>{
       const requested=r.requestedAt?new Date(r.requestedAt).toLocaleString():"";
-      const reviewed=r.reviewedAt?new Date(r.reviewedAt).toLocaleString():"—";
+      const reviewedValue=Array.isArray(r.reviewedAt)?r.reviewedAt[0]:r.reviewedAt;
+      const reviewed=reviewedValue?new Date(reviewedValue).toLocaleString():"—";
       const actions=r.status==="pending"
         ?'<button class="btn" data-recovery-action="approve" data-id="'+esc(r.id)+'" type="button">Approve & Send Email</button> <button class="btn danger" data-recovery-action="reject" data-id="'+esc(r.id)+'" type="button">Reject</button>'
         :"—";
