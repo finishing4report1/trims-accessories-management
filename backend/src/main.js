@@ -1420,8 +1420,7 @@ async function listPasswordRecoveryRequests(req,res) {
   rows.sort((a,b)=>String(b.requestedAt||"").localeCompare(String(a.requestedAt||"")));
   return respond(res,200,{success:true,requests:rows.map(row=>({
     id:row.$id,email:row.email,status:row.status,
-    requestedAt:row.requestedAt,reviewedAt:row.reviewedAt||null,
-    reviewedBy:row.reviewedBy||null
+    requestedAt:row.requestedAt,reviewedAt:row.reviewedAt||null
   }))});
 }
 
@@ -1439,7 +1438,7 @@ async function approvePasswordRecovery(req,res,requestId) {
   const reviewedAt=new Date().toISOString();
   await db.updateRow({
     databaseId:DATABASE,tableId:TABLES.recovery,rowId:requestId,
-    data:{status:"approved",reviewedAt,reviewedBy:admin.id}
+    data:{status:"approved",reviewedAt:[reviewedAt]}
   });
   return respond(res,200,{success:true,message:"Appwrite password reset email sent to "+row.email+"."});
 }
@@ -1451,7 +1450,7 @@ async function rejectPasswordRecovery(req,res,requestId) {
   if(row.status!=="pending") throw httpError(409,"This recovery request has already been reviewed.");
   await db.updateRow({
     databaseId:DATABASE,tableId:TABLES.recovery,rowId:requestId,
-    data:{status:"rejected",reviewedAt:new Date().toISOString(),reviewedBy:admin.id}
+    data:{status:"rejected",reviewedAt:[new Date().toISOString()]}
   });
   return respond(res,200,{success:true,message:"Recovery request rejected."});
 }
