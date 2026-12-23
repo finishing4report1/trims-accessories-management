@@ -708,6 +708,13 @@ placeholder="Buyer / Style / PO / Item">
 </div>
 
 <div>
+<label for="txPo">Select Available PO</label>
+<select id="txPo">
+<option value="">All Available POs</option>
+</select>
+</div>
+
+<div>
 <label for="txType">Transaction Type</label>
 <select id="txType">
 <option value="">All</option>
@@ -2535,6 +2542,21 @@ function renderTransactions(){
   const date=dateFilterValue("txDate");
   const query=norm($("txSearch").value);
   const type=$("txType").value;
+  const selectedPo=$("txPo").value;
+
+  // Populate the dropdown only with POs that have saved Received/Delivered records.
+  const availablePoIds=[...new Set(store.moves.map(m=>m.poId))];
+  const availablePos=availablePoIds
+    .map(id=>store.pos.find(p=>p.id===id))
+    .filter(Boolean)
+    .sort((a,b)=>(a.po||"").localeCompare(b.po||""));
+  const poSelect=$("txPo");
+  const previousPo=poSelect.value;
+  poSelect.innerHTML='<option value="">All Available POs</option>'+
+    availablePos.map(p=>'<option value="'+esc(p.id)+'">'+
+      esc([p.po,p.buyer,p.style,p.colour].filter(Boolean).join(" — "))+
+      '</option>').join("");
+  poSelect.value=availablePos.some(p=>p.id===previousPo)?previousPo:"";
 
   const records=store.moves.map(m=>({
     m,
@@ -2544,6 +2566,7 @@ function renderTransactions(){
   .filter(({m,p})=>
     (!date || m.date===date) &&
     (!type || m.type===type) &&
+    (!selectedPo || m.poId===selectedPo) &&
     (
       !query ||
       [
@@ -2605,7 +2628,7 @@ function renderTransactions(){
   }));
 }
 
-["txDate","txSearch","txType"]
+["txDate","txSearch","txType","txPo"]
   .forEach(id=>{
     $(id).addEventListener(
       "input",
@@ -2614,7 +2637,7 @@ function renderTransactions(){
   });
 
 $("txClear").onclick=()=>{
-  ["txDate","txSearch","txType"]
+  ["txDate","txSearch","txType","txPo"]
     .forEach(id=>$(id).value="");
 
   renderTransactions();
