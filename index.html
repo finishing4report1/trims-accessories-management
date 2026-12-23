@@ -978,11 +978,12 @@ function showAuthView(id){
 async function appwriteRequest(
   path,
   method="GET",
-  body=null
+  body=null,
+  credentials="include"
 ){
   const options={
     method,
-    credentials:"include",
+    credentials,
     headers:{
       "X-Appwrite-Project":APPWRITE_PROJECT,
       "Content-Type":"application/json"
@@ -1098,7 +1099,8 @@ async function callPublicBackend(method,path,data=null){
       path,
       method,
       headers:{"content-type":"application/json"}
-    }
+    },
+    "omit"
   );
   let result;
   try{result=JSON.parse(execution.responseBody||"{}");}
