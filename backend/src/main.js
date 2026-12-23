@@ -576,7 +576,8 @@ async function createItemRows(
       data: {
         poId: orderId,
         itemName: item.name,
-        itemMode: item.mode
+        itemMode: item.mode,
+        isActive: true
       }
     });
 
@@ -1162,7 +1163,11 @@ async function getMovements(req, res) {
     const poSizes = sizesByPo.get(m.poId) || [];
     const detailRows = detailsByMovement.get(m.$id) || [];
     const bySize = new Map(detailRows.map(d => [d.sizeLabel, d.quantity]));
-    const labels = item?.itemMode === "size" ? poSizes.map(x=>x.sizeLabel) : ["Overall"];
+    // The detail rows are the immutable size-label snapshot for this transaction.
+    // Fall back to the current PO structure only for legacy movements without details.
+    const labels = detailRows.length
+      ? detailRows.map(d=>d.sizeLabel)
+      : (item?.itemMode === "size" ? poSizes.map(x=>x.sizeLabel) : ["Overall"]);
     return {
       id: m.$id, poId: m.poId, itemId: m.itemId,
       item: m.itemNameSnapshot || item?.itemName || "Unknown item",
@@ -1170,7 +1175,7 @@ async function getMovements(req, res) {
       type: m.movementType,
       totalQty: m.totalQty,
       values: labels.map(label => bySize.get(label) || 0),
-      labels: detailRows.map(d=>d.sizeLabel),
+      labels,
       buyer: po?.buyer || "", style: po?.style || "",
       colour: po?.colour || "", po: po?.po || ""
     };
