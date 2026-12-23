@@ -1728,8 +1728,10 @@ $("savePo").onclick=async()=>{
     items:items.map(i=>({...i}))
   };
 
+  // p.date is already normalized to ISO (YYYY-MM-DD) above.
+  // Do not pass it through dateToISO again: that parser expects DD/MM/YYYY.
   if(
-    !dateToISO(p.date) ||
+    !p.date ||
     !p.buyer ||
     !p.style ||
     !p.colour ||
