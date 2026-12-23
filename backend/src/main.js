@@ -1342,7 +1342,7 @@ ADMIN-APPROVED PASSWORD RECOVERY
 async function submitPasswordRecovery(req,res) {
   const data=getBody(req);
   const email=clean(data.email).toLowerCase();
-  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length>320) {
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length>320) {
     throw httpError(400,"Enter a valid registered email address.");
   }
   const db=dbClient(req);
@@ -1531,9 +1531,9 @@ export default async ({
 
     if (method === "POST" && path === "/password-recovery-requests") return await submitPasswordRecovery(req,res);
     if (method === "GET" && path === "/admin/password-recovery-requests") return await listPasswordRecoveryRequests(req,res);
-    const recoveryApproveMatch=path.match(/^\\/admin\\/password-recovery-requests\\/([^/]+)\\/approve$/);
+    const recoveryApproveMatch=path.match(/^\/admin\/password-recovery-requests\/([^/]+)\/approve$/);
     if (method === "POST" && recoveryApproveMatch) return await approvePasswordRecovery(req,res,recoveryApproveMatch[1]);
-    const recoveryRejectMatch=path.match(/^\\/admin\\/password-recovery-requests\\/([^/]+)\\/reject$/);
+    const recoveryRejectMatch=path.match(/^\/admin\/password-recovery-requests\/([^/]+)\/reject$/);
     if (method === "POST" && recoveryRejectMatch) return await rejectPasswordRecovery(req,res,recoveryRejectMatch[1]);
 
     if (method === "GET" && path === "/movements") return await getMovements(req,res);
