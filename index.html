@@ -2834,10 +2834,13 @@ function renderHistory(){
       </tr>
     `;
 
-    for(const movement of moves){
-      const values=movement.values;
+    const receivedMoves=moves.filter(m=>m.type==="Received");
+    const deliveredMoves=moves.filter(m=>m.type==="Delivered");
 
-      output+=`
+    const movementRows=(list,valuesTotal)=>list.map(movement=>{
+      const values=movement.values;
+      values.forEach((value,index)=>{valuesTotal[index]+=value;});
+      return `
         <tr>
         <td>${esc(formatDate(movement.date))}</td>
         <td>${esc(movement.type)}</td>
@@ -2845,15 +2848,7 @@ function renderHistory(){
         <td>${total(values).toLocaleString()}</td>
         </tr>
       `;
-
-      values.forEach((value,index)=>{
-        if(movement.type==="Received"){
-          received[index]+=value;
-        }else{
-          delivered[index]+=value;
-        }
-      });
-    }
+    }).join("");
 
     const reportRow=(label,values)=>`
       <tr class="subtotal">
@@ -2864,35 +2859,23 @@ function renderHistory(){
       </tr>
     `;
 
+    // Show all Received transactions first, followed by their totals and balance.
+    output+=movementRows(receivedMoves,received);
+
     // Balance for Receive: positive = over received, negative = short.
-    const balanceForReceive=received.map(
-      (v,i)=>v-order[i]
-    );
+    const balanceForReceive=received.map((v,i)=>v-order[i]);
+
+    output+=reportRow("Total Received",received);
+    output+=reportRow("Balance for Receive (+ Over / - Short)",balanceForReceive);
+
+    // Then show Delivered transactions, followed by their totals and balance.
+    output+=movementRows(deliveredMoves,delivered);
 
     // Balance for Delivery: delivered quantity minus received quantity.
-    const balanceForDelivery=delivered.map(
-      (v,i)=>v-received[i]
-    );
+    const balanceForDelivery=delivered.map((v,i)=>v-received[i]);
 
-    output+=reportRow(
-      "Total Received",
-      received
-    );
-
-    output+=reportRow(
-      "Balance for Receive (+ Over / - Short)",
-      balanceForReceive
-    );
-
-    output+=reportRow(
-      "Delivered",
-      delivered
-    );
-
-    output+=reportRow(
-      "Balance for Delivery (+ Over / - Short)",
-      balanceForDelivery
-    );
+    output+=reportRow("Total Delivered",delivered);
+    output+=reportRow("Balance for Delivery (+ Over / - Short)",balanceForDelivery);
 
     output+="</tbody></table></div>";
   }
