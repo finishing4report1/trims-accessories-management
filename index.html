@@ -2423,12 +2423,14 @@ function renderHistory(){
       </tr>
     `;
 
-    const availableStock=received.map(
-      (v,i)=>v-delivered[i]
+    // Balance for Receive: positive = over received, negative = short.
+    const balanceForReceive=received.map(
+      (v,i)=>v-order[i]
     );
 
-    const orderBalance=order.map(
-      (v,i)=>v-delivered[i]
+    // Balance for Delivery: delivered quantity minus received quantity.
+    const balanceForDelivery=delivered.map(
+      (v,i)=>v-received[i]
     );
 
     output+=reportRow(
@@ -2437,18 +2439,18 @@ function renderHistory(){
     );
 
     output+=reportRow(
+      "Balance for Receive (+ Over / - Short)",
+      balanceForReceive
+    );
+
+    output+=reportRow(
       "Total Delivered",
       delivered
     );
 
     output+=reportRow(
-      "Available Stock",
-      availableStock
-    );
-
-    output+=reportRow(
-      "Order Balance",
-      orderBalance
+      "Balance for Delivery (+ Over / - Short)",
+      balanceForDelivery
     );
 
     output+="</tbody></table></div>";
@@ -2456,8 +2458,9 @@ function renderHistory(){
 
   output+=`
     <p class="muted">
-    Available Stock = Received - Delivered<br>
-    Order Balance = Order Quantity - Delivered
+    Balance for Receive = Total Received - Order Quantity<br>
+    Balance for Delivery = Total Delivered - Total Received<br>
+    Positive balance (+) = Over; negative balance (-) = Short
     </p>
     <p class="muted">
     Note: Received and Delivered quantities are retrieved from Appwrite Cloud.
