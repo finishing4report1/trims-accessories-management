@@ -1,0 +1,20 @@
+{
+  "id": "./",
+  "name": "Trims & Accessories Management",
+  "short_name": "Trims Manager",
+  "description": "Trims & Accessories Management and Reporting System",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3f6fb",
+  "theme_color": "#17365d",
+  "icons": [
+    {
+      "src": "./app-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
