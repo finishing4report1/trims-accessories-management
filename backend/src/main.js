@@ -1291,11 +1291,8 @@ async function createMovement(req, res) {
   const labels = item.itemMode === "size" ? poSizes.map(x=>x.sizeLabel) : ["Overall"];
   if (values.length !== labels.length) throw httpError(400, "Quantity fields do not match the saved item size structure. Reload the page and try again.");
   const totalQty = values.reduce((a,b)=>a+b,0);
-  const existing = await listAllRows(db,TABLES.movements,[
-    Query.equal("poId",poId), Query.equal("itemId",itemId),
-    Query.equal("reportDate",toDateTime(date)), Query.equal("movementType",type)
-  ]);
-  if (existing.length) throw httpError(409, "A transaction of this type already exists for this item and date.");
+  // Multiple transactions for the same PO, item, date and type are allowed.
+  // Each submission is stored as its own movement record.
   let movement;
   try {
     movement = await db.createRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:ID.unique(),data:{
