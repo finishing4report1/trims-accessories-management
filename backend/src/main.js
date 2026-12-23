@@ -1,6 +1,6 @@
 import { Client, TablesDB } from "node-appwrite";
 
-export default async ({ req, res, log, error }) => {
+export default async ({ req, res, log, error, context }) => {
   try {
     if (req.path === "/health" || req.path === "/") {
       return res.json({
