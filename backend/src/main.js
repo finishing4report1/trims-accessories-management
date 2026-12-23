@@ -1384,7 +1384,7 @@ export default async ({
 
     if (method === "GET" && path === "/movements") return await getMovements(req,res);
     if (method === "POST" && path === "/movements") return await createMovement(req,res);
-    const movementMatch = path.match(/^\\/movements\\/([^/]+)$/);
+    const movementMatch = path.match(/^\/movements\/([^/]+)$/);
     if (method === "PUT" && movementMatch) return await updateMovement(req,res,movementMatch[1]);
     if (method === "DELETE" && movementMatch) return await deleteMovement(req,res,movementMatch[1]);
 
