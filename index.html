@@ -754,7 +754,11 @@ Clear Filters
 </button>
 
 <button class="btn light" id="printReport" type="button">
-Print / Save PDF
+Print
+</button>
+
+<button class="btn" id="downloadPdf" type="button">
+Download PDF
 </button>
 
 </div>
@@ -2474,14 +2478,17 @@ function renderHistory(){
    PDF
 ============================================ */
 
-$("printReport").onclick=()=>{
+function printCalculatedReport(){
   if(!selectedHistory){
     alert("Select a Purchase Order first.");
     return;
   }
 
   window.print();
-};
+}
+
+$("printReport").onclick=printCalculatedReport;
+$("downloadPdf").onclick=printCalculatedReport;
 /* ============================================
    REFRESH
 ============================================ */
