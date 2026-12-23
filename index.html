@@ -2019,15 +2019,6 @@ function movementTotal(){
    MOVEMENT DUPLICATE CHECK
 ============================================ */
 
-function moveKey(m){
-  return [
-    m.poId,
-    m.item,
-    m.date,
-    m.type
-  ].map(norm).join("|");
-}
-
 function proposedMove(){
   return {
     poId:activePo?.id,
@@ -2039,12 +2030,9 @@ function proposedMove(){
 
 function checkMoveDuplicate(){
   const item=chosenItem();
-  const duplicate=Boolean(activePo && item && store.moves.some(m=>moveKey(m)===moveKey(proposedMove())));
-  $("saveMovement").disabled=!canEdit() || !movementsReady || duplicate || !activePo || !item;
+  $("saveMovement").disabled=!canEdit() || !movementsReady || !activePo || !item;
   if(!movementsReady){
     showMessage("mMsg","Connecting to Appwrite Cloud. Saving is unavailable until cloud records load.",true);
-  }else if(duplicate){
-    showMessage("mMsg","A transaction of this type already exists for this item and date. Saving blocked.",true);
   }
 }
 
@@ -2088,7 +2076,6 @@ $("saveMovement").onclick=async()=>{
   const item=chosenItem();
   const movement=proposedMove();
   if(!activePo || !item || !movement.date){showMessage("mMsg","Select PO, item and date.",true);return;}
-  if(store.moves.some(m=>moveKey(m)===moveKey(movement))){checkMoveDuplicate();return;}
   const values=movementValues();
   if(!values.length || values.some(v=>v===null) || values.every(v=>v===0)){showMessage("mMsg","Enter valid positive quantities.",true);return;}
   $("saveMovement").disabled=true;
