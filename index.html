@@ -1028,7 +1028,64 @@ const APPWRITE_ENDPOINT =
 
 const APPWRITE_PROJECT =
     "6b2a2312001da9ae6b8c";
+// ============================================
+// APPWRITE BACKEND CONNECTION
+// ============================================
 
+const BACKEND_FUNCTION_ID =
+    "6b2a43c700005fb12957";
+
+async function callBackend(method, path, data = null) {
+
+    const jwtResult = await appwriteRequest(
+        "/account/jwts",
+        "POST"
+    );
+
+    const execution = await appwriteRequest(
+        `/functions/${BACKEND_FUNCTION_ID}/executions`,
+        "POST",
+        {
+            body: data ? JSON.stringify(data) : "",
+            async: false,
+            path: path,
+            method: method,
+            headers: {
+                "content-type": "application/json",
+                "x-appwrite-user-jwt": jwtResult.jwt
+            }
+        }
+    );
+
+    let result;
+
+    try {
+        result = JSON.parse(
+            execution.responseBody || "{}"
+        );
+    } catch {
+        throw new Error(
+            "Invalid response from backend."
+        );
+    }
+
+    const status = Number(
+        execution.responseStatusCode || 0
+    );
+
+    if (
+        status < 200 ||
+        status >= 300 ||
+        result.success === false
+    ) {
+        throw new Error(
+            result.message ||
+            `Backend request failed (${status})`
+        );
+    }
+
+    return result;
+}
 /*
 Appwrite REST authentication is used here.
 
