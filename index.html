@@ -1142,14 +1142,32 @@ $("loginButton").onclick=async()=>{
   $("loginButton").disabled=true;
 
   try{
+    // Check whether a session already exists
+let existingSession = false;
+
+try {
+    await getCurrentUser();
+    existingSession = true;
+} catch (err) {
+    existingSession = false;
+}
+
+if (existingSession) {
+
+    // Use the existing session
+    await verifyAccess();
+
+} else {
+
+    // Create a session only when necessary
     await appwriteRequest(
-      "/account/sessions/email",
-      "POST",
-      {email,password}
+        "/account/sessions/email",
+        "POST",
+        { email, password }
     );
 
     await verifyAccess();
-
+}
   }catch(err){
     showMessage(
       "loginMessage",
