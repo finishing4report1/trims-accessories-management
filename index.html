@@ -945,7 +945,7 @@ async function callBackend(
 
       headers:{
         "content-type":"application/json",
-        "x-appwrite-user-jwt":jwtResult.jwt
+        "authorization": "Bearer " + jwtResult.jwt
       }
     }
   );
