@@ -1099,8 +1099,10 @@ function beginEditPo(id){
   editingPoId=id;
   $("poDate").value=formatDate(p.date);
   $("buyer").value=p.buyer;$("style").value=p.style;$("colour").value=p.colour;$("ponum").value=p.po;
-  sizeEls().forEach((e,i)=>{e.value=p.sizes[i]?.size||"";});
-  qtyEls().forEach((e,i)=>{e.value=p.sizes[i]?.quantity??"";});
+  // Cloud loader stores sizes and quantities in parallel arrays.
+  // Read each array directly so Edit restores every saved size and quantity.
+  sizeEls().forEach((e,i)=>{e.value=p.sizes[i]??"";});
+  qtyEls().forEach((e,i)=>{e.value=p.qty[i]??"";});
   items=p.items.map(i=>({name:i.name,mode:i.mode}));renderItems();totalPo();updatePoLock();
   $("savePo").textContent="Update Purchase Order";
   page("po");window.scrollTo({top:0,behavior:"smooth"});
