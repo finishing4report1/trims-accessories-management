@@ -1148,6 +1148,60 @@ async function getMovements(req, res) {
   return respond(res, 200, { success:true, movements:output });
 }
 
+async function updateMovement(req,res,movementId) {
+  const user = await authenticate(req, ["admin","reporter"]);
+  const data = getBody(req);
+  const date = clean(data.date);
+  const type = clean(data.type);
+  const values = data.values;
+  if (!validDate(date) || !["Received","Delivered"].includes(type)) {
+    throw httpError(400,"Enter a valid reporting date and transaction type.");
+  }
+  if (!Array.isArray(values) || values.length < 1 || values.length > 100 || values.some(v=>!validQuantity(v)) || values.every(v=>v===0)) {
+    throw httpError(400,"Enter valid non-zero quantities.");
+  }
+  const db = dbClient(req);
+  const movement = await db.getRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:movementId});
+  const details = await listAllRows(db,TABLES.movementDetails,[Query.equal("movementId",movementId)]);
+  if (details.length !== values.length) {
+    throw httpError(409,"Saved quantity structure does not match this edit. No changes were made.");
+  }
+  const ordered = details.slice().sort((a,b)=>a.sizeLabel.localeCompare(b.sizeLabel));
+  // Match values against the same size-label order sent by the UI.
+  const labels = Array.isArray(data.labels) ? data.labels.map(clean) : [];
+  if (labels.length !== values.length || new Set(labels).size !== labels.length) {
+    throw httpError(400,"The size labels are missing or invalid. Reload Report History and try again.");
+  }
+  const detailByLabel = new Map(details.map(d=>[d.sizeLabel,d]));
+  if (labels.some(label=>!detailByLabel.has(label))) {
+    throw httpError(409,"The saved size structure has changed. No changes were made.");
+  }
+  for (let i=0;i<labels.length;i++) {
+    await db.updateRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:detailByLabel.get(labels[i]).$id,data:{quantity:values[i]}});
+  }
+  const totalQty = values.reduce((sum,value)=>sum+value,0);
+  await db.updateRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:movementId,data:{
+    reportDate:toDateTime(date),
+    movementType:type,
+    totalQty,
+    updatedBy:user.id,
+    updatedAt:new Date().toISOString()
+  }});
+  return respond(res,200,{success:true,message:"Transaction updated successfully.",movementId,totalQty});
+}
+
+async function deleteMovement(req,res,movementId) {
+  const user = await authenticate(req, ["admin"]);
+  const db = dbClient(req);
+  await db.getRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:movementId});
+  const details = await listAllRows(db,TABLES.movementDetails,[Query.equal("movementId",movementId)]);
+  for (const detail of details) {
+    await db.deleteRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:detail.$id});
+  }
+  await db.deleteRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:movementId});
+  return respond(res,200,{success:true,message:"Transaction and its quantity details deleted.",deletedBy:user.id});
+}
+
 async function createMovement(req, res) {
   const user = await authenticate(req, ["admin", "reporter"]);
   const data = getBody(req);
@@ -1330,6 +1384,9 @@ export default async ({
 
     if (method === "GET" && path === "/movements") return await getMovements(req,res);
     if (method === "POST" && path === "/movements") return await createMovement(req,res);
+    const movementMatch = path.match(/^\\/movements\\/([^/]+)$/);
+    if (method === "PUT" && movementMatch) return await updateMovement(req,res,movementMatch[1]);
+    if (method === "DELETE" && movementMatch) return await deleteMovement(req,res,movementMatch[1]);
 
     /*
     ==========================================
