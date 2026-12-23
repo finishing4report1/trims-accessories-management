@@ -28,6 +28,8 @@ input,select{
   border-radius:8px;
   background:white
 }
+input[type="date"]{min-height:42px;color-scheme:light;cursor:pointer}
+input[type="date"]::-webkit-calendar-picker-indicator{opacity:1;cursor:pointer;min-width:20px;min-height:20px}
 button:focus-visible,input:focus-visible,select:focus-visible{
   outline:2px solid #568cff
 }
@@ -436,7 +438,7 @@ Enter Purchase Order details and size-wise quantities.
 
 <div>
 <label for="poDate">Order Date</label>
-<input id="poDate" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" autocomplete="off">
+<input id="poDate" type="date" autocomplete="off">
 </div>
 
 <div>
@@ -626,7 +628,7 @@ Received & Delivered transactions are saved to Appwrite Cloud. Select a saved Pu
 
 <div>
 <label for="mDate">Reporting Date</label>
-<input id="mDate" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" autocomplete="off">
+<input id="mDate" type="date" autocomplete="off">
 </div>
 
 <div>
@@ -942,15 +944,17 @@ const number = value => {
 function dateToISO(value){
   const raw=String(value??"").trim();
   if(!raw)return "";
-  const match=raw.match(/^(\d{2})[\/.-](\d{2})[\/.-](\d{4})$/);
-  if(!match)return "";
-  const day=Number(match[1]);
-  const month=Number(match[2]);
-  const year=Number(match[3]);
+  let year,month,day;
+  const iso=raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const local=raw.match(/^(\d{2})[\/.-](\d{2})[\/.-](\d{4})$/);
+  if(iso){year=Number(iso[1]);month=Number(iso[2]);day=Number(iso[3]);}
+  else if(local){day=Number(local[1]);month=Number(local[2]);year=Number(local[3]);}
+  else return "";
   const date=new Date(Date.UTC(year,month-1,day));
   if(date.getUTCFullYear()!==year || date.getUTCMonth()!==month-1 || date.getUTCDate()!==day)return "";
   return [year,String(month).padStart(2,"0"),String(day).padStart(2,"0")].join("-");
 }
+function dateInputValue(value){return dateToISO(value);}
 
 function formatDate(value){
   const raw=String(value??"").trim();
@@ -969,10 +973,10 @@ const dateFilterValue = id => {
 const today = () => {
   const d = new Date();
   const local = new Date(d.getTime()-d.getTimezoneOffset()*60000);
-  return formatDate(local.toISOString().slice(0,10));
+  return local.toISOString().slice(0,10);
 };
 
-["poDate","mDate","txDate","hDate"].forEach(id=>{
+["txDate","hDate"].forEach(id=>{
   const field=$(id);
   field.addEventListener("input",()=>{
     const digits=field.value.replace(/\D/g,"").slice(0,8);
@@ -1191,7 +1195,7 @@ function beginEditPo(id){
   if(!canEdit())return;
   const p=store.pos.find(x=>x.id===id);if(!p)return;
   editingPoId=id;
-  $("poDate").value=formatDate(p.date);
+  $("poDate").value=dateInputValue(p.date);
   $("buyer").value=p.buyer;$("style").value=p.style;$("colour").value=p.colour;$("ponum").value=p.po;
   // Cloud loader stores sizes and quantities in parallel arrays.
   // Read each array directly so Edit restores every saved size and quantity.
@@ -2512,7 +2516,7 @@ function startEditMovement(movementId){
   refreshMovement();
   $("mItem").value=item.name;
   renderMovementEditor();
-  $("mDate").value=formatDate(m.date);
+  $("mDate").value=dateInputValue(m.date);
   $("mType").value=m.type;
   // page("movement") calls refreshMovement(), which rebuilds the quantity
   // inputs. Switch pages before restoring saved values so they are not cleared.
