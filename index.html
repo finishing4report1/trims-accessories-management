@@ -979,16 +979,14 @@ async function appwriteRequest(
   path,
   method="GET",
   body=null,
-  credentials="include",
-  extraHeaders={}
+  credentials="include"
 ){
   const options={
     method,
     credentials,
     headers:{
       "X-Appwrite-Project":APPWRITE_PROJECT,
-      "Content-Type":"application/json",
-      ...extraHeaders
+      "Content-Type":"application/json"
     }
   };
 
@@ -1056,9 +1054,7 @@ async function callBackend(
         "content-type":"application/json",
         "authorization": "Bearer " + jwtResult.jwt
       }
-    },
-    "include",
-    {"X-Appwrite-JWT":jwtResult.jwt}
+    }
   );
 
   let result;
