@@ -643,6 +643,10 @@ Save to Appwrite Cloud
 Clear Quantities
 </button>
 
+<button class="btn light" id="cancelMovementEdit" type="button" hidden>
+Cancel Edit
+</button>
+
 </div>
 
 <p id="mMsg" class="message" role="status"></p>
@@ -1076,6 +1080,7 @@ function canEdit(){
 }
 
 let editingPoId=null;
+let editingMovementId=null;
 let pendingDelete=null;
 function showDeleteWarning(message,action){
   if(currentRole!=="admin")return;
@@ -2201,21 +2206,77 @@ $("saveMovement").onclick=async()=>{
   const values=movementValues();
   if(!values.length || values.some(v=>v===null) || values.every(v=>v===0)){showMessage("mMsg","Enter valid positive quantities.",true);return;}
   $("saveMovement").disabled=true;
-  showMessage("mMsg","Saving transaction to Appwrite Cloud...");
+  showMessage("mMsg",editingMovementId?"Updating transaction in Appwrite Cloud...":"Saving transaction to Appwrite Cloud...");
   try{
-    const result=await callBackend("POST","/movements",{poId:activePo.id,itemId:item.id,date:movement.date,type:movement.type,values});
+    const labels=item.mode==="size"?activePo.sizes:["Overall"];
+    const path=editingMovementId?"/movements/"+encodeURIComponent(editingMovementId):"/movements";
+    const method=editingMovementId?"PUT":"POST";
+    const payload=editingMovementId
+      ?{date:movement.date,type:movement.type,labels,values}
+      :{poId:activePo.id,itemId:item.id,date:movement.date,type:movement.type,values};
+    const result=await callBackend(method,path,payload);
+    editingMovementId=null;
+    $("saveMovement").textContent="Save to Appwrite Cloud";
+    $("cancelMovementEdit").hidden=true;
     const loaded=await loadCloudMovements();
-    if(!loaded) throw new Error("The transaction was accepted, but refreshing cloud records failed. Check Report History before retrying.");
+    if(!loaded)throw new Error("Saved, but cloud refresh failed. Check Report History before retrying.");
     document.querySelectorAll("[data-mqty]").forEach(e=>e.value="");
     movementTotal();
     checkMoveDuplicate();
-    showMessage("mMsg",(result.message || "Transaction saved to Appwrite Cloud.")+" Total: "+Number(result.totalQty||0).toLocaleString());
-  }catch(err){showMessage("mMsg","Save failed: "+err.message,true);checkMoveDuplicate();}
+    showMessage("mMsg",(result.message||"Transaction saved successfully.")+" Total: "+Number(result.totalQty||0).toLocaleString());
+  }catch(err){showMessage("mMsg",(editingMovementId?"Update failed: ":"Save failed: ")+err.message,true);checkMoveDuplicate();}
+};
+
+$("cancelMovementEdit").onclick=()=>{
+  editingMovementId=null;
+  $("saveMovement").textContent="Save to Appwrite Cloud";
+  $("cancelMovementEdit").hidden=true;
+  $("mDate").value="";
+  $("mType").value="Received";
+  document.querySelectorAll("[data-mqty]").forEach(e=>e.value="");
+  movementTotal();
+  showMessage("mMsg","Edit cancelled.");
+  checkMoveDuplicate();
 };
 
 /* ============================================
    REPORT HISTORY
 ============================================ */
+
+function startEditMovement(movementId){
+  if(!canEdit())return;
+  const m=store.moves.find(x=>x.id===movementId);
+  if(!m)return;
+  const po=store.pos.find(x=>x.id===m.poId);
+  if(!po){alert("The linked Purchase Order could not be found.");return;}
+  const item=po.items.find(x=>x.id===m.itemId)||po.items.find(x=>x.name===m.item);
+  if(!item){alert("The linked item could not be found. No changes were made.");return;}
+  editingMovementId=m.id;
+  $("mBuyer").value=po.buyer;
+  refreshMovement();
+  $("mStyle").value=po.style;
+  refreshMovement();
+  $("mColour").value=po.colour;
+  refreshMovement();
+  $("mPo").value=po.po;
+  refreshMovement();
+  $("mItem").value=item.name;
+  renderMovementEditor();
+  $("mDate").value=formatDate(m.date);
+  $("mType").value=m.type;
+  const labels=item.mode==="size"?po.sizes:["Overall"];
+  const valuesByLabel=new Map((m.labels||[]).map((label,i)=>[label,m.values[i]??0]));
+  document.querySelectorAll("[data-mqty]").forEach((input,i)=>{
+    const label=labels[i];
+    input.value=valuesByLabel.has(label)?valuesByLabel.get(label):(m.values[i]??0);
+  });
+  movementTotal();
+  $("saveMovement").textContent="Update Transaction";
+  $("cancelMovementEdit").hidden=false;
+  page("movement");
+  window.scrollTo({top:0,behavior:"smooth"});
+  showMessage("mMsg","Editing saved transaction. Update the date, type or quantities, then click Update Transaction.");
+}
 
 function renderTransactions(){
   const date=dateFilterValue("txDate");
@@ -2281,15 +2342,8 @@ function renderTransactions(){
     `;
   }).join("") ||
   '<tr><td colspan="10">No matching cloud records.</td></tr>';
-  document.querySelectorAll("[data-edit-move]").forEach(btn=>btn.onclick=async()=>{
-    const m=store.moves.find(x=>x.id===btn.dataset.editMove);if(!m||!canEdit())return;
-    const date=prompt("Reporting date (DD/MM/YYYY):",formatDate(m.date));if(date===null)return;
-    const type=prompt("Transaction type: Received or Delivered",m.type);if(type===null)return;
-    const raw=prompt("Enter quantities in size order, separated by commas.\n"+(m.labels||[]).join(", "),m.values.join(","));if(raw===null)return;
-    const values=raw.split(",").map(v=>Number(v.trim()));
-    try{await callBackend("PUT","/movements/"+encodeURIComponent(m.id),{date:dateToISO(date),type:type.trim(),labels:m.labels||[],values});await loadCloudMovements();}
-    catch(err){alert("Update failed: "+err.message);}
-  });
+  document.querySelectorAll("[data-edit-move]").forEach(btn=>btn.onclick=()=>startEditMovement(btn.dataset.editMove));
+
   document.querySelectorAll("[data-delete-move]").forEach(btn=>btn.onclick=()=>showDeleteWarning("Delete this Received/Delivered transaction and its size-wise quantity details permanently?",async()=>{
     await callBackend("DELETE","/movements/"+encodeURIComponent(btn.dataset.deleteMove));await loadCloudMovements();
   }));
