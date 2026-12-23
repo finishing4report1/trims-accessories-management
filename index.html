@@ -2343,11 +2343,34 @@ function renderHistory(){
   `;
 
   if(!p.items.length){
+    const orderHeaders=p.sizes;
+    const orderValues=p.qty;
     output+=`
+      <h2 style="margin-top:25px">Purchase Order Quantity</h2>
       <p class="note">
-      No trims/accessories items have been added
-      to this Purchase Order.
+      No trims/accessories items have been added to this Purchase Order.
+      Showing the original order quantity below.
       </p>
+      <div class="tablewrap">
+      <table>
+      <thead>
+      <tr>
+      <th>Date</th>
+      <th>Type</th>
+      ${orderHeaders.map(h=>`<th>${esc(h)}</th>`).join("")}
+      <th>Total</th>
+      </tr>
+      </thead>
+      <tbody>
+      <tr>
+      <td>${esc(formatDate(p.date))}</td>
+      <td><b>Order Quantity</b></td>
+      ${cells(orderValues)}
+      <td><b>${total(orderValues).toLocaleString()}</b></td>
+      </tr>
+      </tbody>
+      </table>
+      </div>
     `;
   }
 
