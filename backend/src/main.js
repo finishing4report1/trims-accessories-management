@@ -1355,7 +1355,7 @@ async function listPendingUsers(req,res) {
     cursor=batch[batch.length-1].$id;
   } while(cursor && all.length<10000);
   const roles=["admin","reporter","viewer"];
-  const pending=all.filter(user=>!Array.isArray(user.labels) || !user.labels.some(label=>roles.includes(label)))
+  const pending=all.filter(user=>Boolean(user.status) && (!Array.isArray(user.labels) || !user.labels.some(label=>roles.includes(label))))
     .sort((a,b)=>String(b.$createdAt||"").localeCompare(String(a.$createdAt||"")))
     .map(user=>({id:user.$id,name:user.name||"",email:user.email||"",createdAt:user.$createdAt||"",status:Boolean(user.status),emailVerification:Boolean(user.emailVerification)}));
   return respond(res,200,{success:true,users:pending});
