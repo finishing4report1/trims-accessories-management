@@ -2,6 +2,7 @@ import {
   Client,
   TablesDB,
   Account,
+  Users,
   ID,
   Query
 } from "node-appwrite";
@@ -1335,6 +1336,58 @@ async function createMovement(req, res) {
 
 /*
 ==================================================
+ADMIN USER APPROVAL
+==================================================
+*/
+
+async function listPendingUsers(req,res) {
+  await authenticate(req,["admin"]);
+  const usersApi=new Users(createAdminClient(req));
+  const all=[];
+  let cursor=null;
+  do {
+    const queries=[Query.limit(100)];
+    if(cursor) queries.push(Query.cursorAfter(cursor));
+    const page=await usersApi.list({queries});
+    const batch=Array.isArray(page.users)?page.users:[];
+    all.push(...batch);
+    if(batch.length<100) break;
+    cursor=batch[batch.length-1].$id;
+  } while(cursor && all.length<10000);
+  const roles=["admin","reporter","viewer"];
+  const pending=all.filter(user=>!Array.isArray(user.labels) || !user.labels.some(label=>roles.includes(label)))
+    .sort((a,b)=>String(b.$createdAt||"").localeCompare(String(a.$createdAt||"")))
+    .map(user=>({id:user.$id,name:user.name||"",email:user.email||"",createdAt:user.$createdAt||"",status:Boolean(user.status),emailVerification:Boolean(user.emailVerification)}));
+  return respond(res,200,{success:true,users:pending});
+}
+
+async function approvePendingUser(req,res,userId) {
+  await authenticate(req,["admin"]);
+  const data=getBody(req);
+  const role=clean(data.role).toLowerCase();
+  if(!["reporter","viewer"].includes(role)) throw httpError(400,"Choose Reporter or Viewer for this new account.");
+  const usersApi=new Users(createAdminClient(req));
+  const user=await usersApi.get({userId});
+  const existing=Array.isArray(user.labels)?user.labels:[];
+  if(existing.some(label=>["admin","reporter","viewer"].includes(label))) throw httpError(409,"This account has already been approved.");
+  const labels=[...new Set([...existing,role])];
+  await usersApi.updateLabels({userId,labels});
+  if(!user.status) await usersApi.updateStatus({userId,status:true});
+  return respond(res,200,{success:true,message:"Account approved as "+role+". The user can now sign in.",userId,role});
+}
+
+async function rejectPendingUser(req,res,userId) {
+  await authenticate(req,["admin"]);
+  const usersApi=new Users(createAdminClient(req));
+  const user=await usersApi.get({userId});
+  const existing=Array.isArray(user.labels)?user.labels:[];
+  if(existing.some(label=>["admin","reporter","viewer"].includes(label))) throw httpError(409,"An approved account cannot be rejected from the pending list.");
+  await usersApi.updateStatus({userId,status:false});
+  return respond(res,200,{success:true,message:"Registration rejected. This account has been disabled.",userId});
+}
+
+/*
+==================================================
 ADMIN-APPROVED PASSWORD RECOVERY
 ==================================================
 */
@@ -1529,6 +1582,11 @@ export default async ({
     }
 
 
+    if (method === "GET" && path === "/admin/pending-users") return await listPendingUsers(req,res);
+    const pendingApproveMatch=path.match(/^\/admin\/pending-users\/([^/]+)\/approve$/);
+    if (method === "POST" && pendingApproveMatch) return await approvePendingUser(req,res,pendingApproveMatch[1]);
+    const pendingRejectMatch=path.match(/^\/admin\/pending-users\/([^/]+)\/reject$/);
+    if (method === "POST" && pendingRejectMatch) return await rejectPendingUser(req,res,pendingRejectMatch[1]);
     if (method === "POST" && path === "/password-recovery-requests") return await submitPasswordRecovery(req,res);
     if (method === "GET" && path === "/admin/password-recovery-requests") return await listPasswordRecoveryRequests(req,res);
     const recoveryApproveMatch=path.match(/^\/admin\/password-recovery-requests\/([^/]+)\/approve$/);
