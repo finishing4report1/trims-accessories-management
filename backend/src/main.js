@@ -1097,6 +1097,119 @@ async function updatePurchaseOrder(
 }
 
 /*
+/*
+==================================================
+ADD ITEM TO EXISTING PURCHASE ORDER
+==================================================
+*/
+
+async function addItemToPurchaseOrder(req, res, orderId) {
+
+  const user = await authenticate(
+    req,
+    ["admin", "reporter"]
+  );
+
+  const data = getBody(req);
+
+  const itemName = clean(data.itemName);
+  const itemMode = clean(data.itemMode);
+
+  if (!itemName || itemName.length > 200) {
+    throw httpError(
+      400,
+      "Enter a valid item name (maximum 200 characters)."
+    );
+  }
+
+  if (!["size", "flat"].includes(itemMode)) {
+    throw httpError(
+      400,
+      "Select Size-wise or Not Size-wise."
+    );
+  }
+
+  const db = dbClient(req);
+
+  // Verify that the Purchase Order exists.
+  try {
+
+    await db.getRow({
+      databaseId: DATABASE,
+      tableId: TABLES.orders,
+      rowId: orderId
+    });
+
+  } catch (err) {
+
+    if (err.code === 404) {
+      throw httpError(
+        404,
+        "Purchase Order not found."
+      );
+    }
+
+    throw err;
+  }
+
+  // Check previously saved items.
+  const existingItems = await listAllRows(
+    db,
+    TABLES.items,
+    [Query.equal("poId", orderId)]
+  );
+
+  const duplicate = existingItems.some(
+    item => normalize(item.itemName) === normalize(itemName)
+  );
+
+  if (duplicate) {
+    throw httpError(
+      409,
+      "This item already exists for the selected Purchase Order."
+    );
+  }
+
+  // Save the new item.
+  let savedItem;
+
+  try {
+
+    savedItem = await db.createRow({
+      databaseId: DATABASE,
+      tableId: TABLES.items,
+      rowId: ID.unique(),
+      data: {
+        poId: orderId,
+        itemName,
+        itemMode
+      }
+    });
+
+  } catch (err) {
+
+    if (err.code === 409) {
+      throw httpError(
+        409,
+        "Duplicate item. Saving blocked."
+      );
+    }
+
+    throw err;
+  }
+
+  return respond(res, 201, {
+    success: true,
+    message: "Item added successfully.",
+    purchaseOrderId: orderId,
+    item: {
+      id: savedItem.$id,
+      name: savedItem.itemName,
+      mode: savedItem.itemMode
+    },
+    addedBy: user.id
+  });
+}
 ==================================================
 MAIN APPWRITE FUNCTION
 ==================================================
@@ -1261,7 +1374,27 @@ export default async ({
     PUT PURCHASE ORDER
     ==========================================
     */
+    /*
+==========================================
+ADD ITEM TO EXISTING PO
+==========================================
+*/
 
+const addItemMatch = path.match(
+  /^\/purchase-orders\/([^/]+)\/items$/
+);
+
+if (
+  method === "POST" &&
+  addItemMatch
+) {
+
+  return await addItemToPurchaseOrder(
+    req,
+    res,
+    addItemMatch[1]
+  );
+}
     if (
       method === "PUT" &&
       path.startsWith("/purchase-orders/")
