@@ -177,8 +177,12 @@ inside the JSON request body.
 
 async function authenticate(req, allowedRoles) {
 
-  const jwt =
-    req.headers["x-appwrite-user-jwt"];
+  const authorization =
+    req.headers["authorization"] || "";
+
+const jwt = authorization.startsWith("Bearer ")
+    ? authorization.slice(7)
+    : req.headers["x-appwrite-user-jwt"];
 
   if (!jwt) {
     throw httpError(
