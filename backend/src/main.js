@@ -938,164 +938,49 @@ compatibility checks are implemented.
 ==================================================
 */
 
-async function updatePurchaseOrder(
-  req,
-  res,
-  orderId,
-  errorLog
-) {
-
-  const user = await authenticate(
-    req,
-    ["admin", "reporter"]
-  );
-
-  const data = validatePurchaseOrder(
-    getBody(req)
-  );
-
-  const db = dbClient(req);
-
-  let existing;
-
+async function updatePurchaseOrder(req,res,orderId,errorLog) {
+  const user=await authenticate(req,["admin","reporter"]);
+  const data=validatePurchaseOrder(getBody(req));
+  const db=dbClient(req);
+  const existing=await db.getRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId});
+  if(await checkDuplicate(db,data,orderId)) throw httpError(409,"Another Purchase Order already uses this Buyer + Style + Colour + PO.");
+  const related=await getOrderRows(db,orderId);
+  const movements=await listAllRows(db,TABLES.movements,[Query.equal("poId",orderId)]);
+  if(movements.length) throw httpError(409,"This Purchase Order has Received/Delivered history. Its size and item structure cannot be changed safely. Edit the transaction history first.");
+  const before={order:{buyer:existing.buyer,style:existing.style,colour:existing.colour,po:existing.po,orderDate:existing.orderDate,orderTotal:existing.orderTotal},sizes:related.sizes.map(x=>({size:x.sizeLabel,quantity:x.sizeOrder,position:x.sizePosition})),items:related.items.map(x=>({name:x.itemName,mode:x.itemMode}))};
+  // Child records are only replaced when no movements depend on them.
+  for(const row of related.sizes) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.sizes,rowId:row.$id});
+  for(const row of related.items) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id});
+  const created=[];
   try {
-
-    existing = await db.getRow({
-      databaseId: DATABASE,
-      tableId: TABLES.orders,
-      rowId: orderId
-    });
-
-  } catch (err) {
-
-    if (err.code === 404) {
-      throw httpError(
-        404,
-        "Purchase Order not found."
-      );
-    }
-
-    throw err;
+    await createSizeRows(db,orderId,data.sizes,created);
+    await createItemRows(db,orderId,data.items,created);
+    await db.updateRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId,data:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total,updatedAt:new Date().toISOString()}});
+    await saveEditHistory(db,"purchase_orders",orderId,user.id,before,{order:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total},sizes:data.sizes,items:data.items});
+  } catch(err) {
+    await rollbackCreated(db,created,errorLog);
+    throw httpError(500,"Purchase Order update could not be completed. Refresh the records and contact the administrator if any details appear incomplete.");
   }
+  return respond(res,200,{success:true,message:"Purchase Order updated successfully.",purchaseOrderId:orderId});
+}
 
-  const duplicate = await checkDuplicate(
-    db,
-    data,
-    orderId
-  );
-
-  if (duplicate) {
-
-    throw httpError(
-      409,
-      "Another Purchase Order already uses this Buyer + Style + Colour + PO."
-    );
-  }
-
-  const oldRelated = await getOrderRows(
-    db,
-    orderId
-  );
-
-  /*
-  Safety check:
-
-  Do not replace sizes or items when
-  Received/Delivered records already exist.
-
-  Those records depend on the original
-  item and size definitions.
-  */
-
-  const movements = await listAllRows(
-    db,
-    "item_movements",
-    [Query.equal("poId", orderId)]
-  );
-
-  if (movements.length > 0) {
-
-    throw httpError(
-      409,
-      "This PO has Received/Delivered records. Editing requires movement-safe update handling, which is not enabled in this version."
-    );
-  }
-
-  const before = {
-
-    order: {
-      buyer: existing.buyer,
-      style: existing.style,
-      colour: existing.colour,
-      po: existing.po,
-      orderDate: existing.orderDate,
-      orderTotal: existing.orderTotal
-    },
-
-    sizes: oldRelated.sizes.map(s => ({
-      size: s.sizeLabel,
-      quantity: s.sizeOrder,
-      position: s.sizePosition
-    })),
-
-    items: oldRelated.items.map(i => ({
-      name: i.itemName,
-      mode: i.itemMode
-    }))
-
-  };
-
-  const after = {
-
-    order: {
-      buyer: data.buyer,
-      style: data.style,
-      colour: data.colour,
-      po: data.po,
-      orderDate: toDateTime(data.date),
-      orderTotal: data.total
-    },
-
-    sizes: data.sizes,
-
-    items: data.items
-
-  };
-
-  /*
-  Update using compensating recovery.
-
-  First create replacement children under
-  temporary unique IDs, then remove old
-  children. Existing unique indexes may
-  reject identical PO/size or PO/item pairs.
-
-  Therefore, this endpoint deliberately
-  refuses the destructive replacement until
-  an atomic transaction or safe diff-based
-  update is implemented.
-  */
-
-  return respond(res, 409, {
-
-    success: false,
-
-    message:
-      "Purchase Order editing is temporarily disabled until atomic or diff-based child updates and audit logging are implemented.",
-
-    purchaseOrderId:
-      orderId,
-
-    authorizedRole:
-      user.role,
-
-    validated:
-      true,
-
-    updated:
-      false
-
-  });
+async function deletePurchaseOrder(req,res,orderId) {
+  const user=await authenticate(req,["admin"]);
+  const db=dbClient(req);
+  await db.getRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId});
+  const [movements,items,sizes,allDetails]=await Promise.all([
+    listAllRows(db,TABLES.movements,[Query.equal("poId",orderId)]),
+    listAllRows(db,TABLES.items,[Query.equal("poId",orderId)]),
+    listAllRows(db,TABLES.sizes,[Query.equal("poId",orderId)]),
+    listAllRows(db,TABLES.movementDetails)
+  ]);
+  const ids=new Set(movements.map(x=>x.$id));
+  for(const row of allDetails.filter(x=>ids.has(x.movementId))) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:row.$id});
+  for(const row of movements) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:row.$id});
+  for(const row of items) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id});
+  for(const row of sizes) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.sizes,rowId:row.$id});
+  await db.deleteRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId});
+  return respond(res,200,{success:true,message:"Purchase Order and all linked transactions deleted.",deletedBy:user.id});
 }
 
 /*
@@ -1507,6 +1392,9 @@ if (
     addItemMatch[1]
   );
 }
+    const poDeleteMatch=path.match(/^\\/purchase-orders\\/([^/]+)$/);
+    if(method==="DELETE" && poDeleteMatch) return await deletePurchaseOrder(req,res,poDeleteMatch[1]);
+
     if (
       method === "PUT" &&
       path.startsWith("/purchase-orders/")
