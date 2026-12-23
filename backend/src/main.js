@@ -239,4 +239,27 @@ export default async (context) => {
     // ========================================
 
     // Log only the error category and status.
-    // Never log API 
+    // Never log API keys or authorization headers.
+
+    error(
+      `Backend error: ${err.code || "unknown"}`
+    );
+
+    return res.json({
+
+      success: false,
+
+      message:
+        "Backend execution failed",
+
+      errorType:
+        err.code || "unknown",
+
+      status:
+        "Failed"
+
+    }, 500);
+
+  }
+
+};
