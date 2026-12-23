@@ -1042,9 +1042,11 @@ async function callBackend(
     status>=300 ||
     result.success===false
   ){
+    const detail=result.details
+      ? " — "+String(result.details)
+      : "";
     throw new Error(
-      result.message ||
-      "Backend request failed ("+status+")"
+      (result.message || "Backend request failed ("+status+")")+detail
     );
   }
 
