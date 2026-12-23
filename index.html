@@ -390,6 +390,10 @@ Back to Login
 ⚿ Password Recovery Requests
 </button>
 
+<button class="nav" id="adminUsersNav" data-page="adminUsers" type="button" hidden>
+♙ Pending User Approvals
+</button>
+
 <button class="nav" id="logoutButton" type="button">
 ↩ Logout
 </button>
@@ -846,6 +850,25 @@ Select a Purchase Order to display the report.
 </div>
 </section>
 
+<!-- ADMIN PENDING USER APPROVAL -->
+<section class="tab" id="adminUsers">
+<h1>Pending User Approvals</h1>
+<p class="muted">Review new registrations. Approve each account as Reporter or Viewer. Rejected accounts are disabled.</p>
+<div class="panel">
+<div class="row no-print" style="justify-content:space-between;margin-bottom:14px">
+<strong>Accounts awaiting approval</strong>
+<button class="btn light" id="refreshPendingUsers" type="button">Refresh Users</button>
+</div>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Name</th><th>Email</th><th>Registered</th><th>Account Status</th><th>Actions</th></tr></thead>
+<tbody id="pendingUserRows"><tr><td colspan="5">Select this page to load pending users.</td></tr></tbody>
+</table>
+</div>
+<p id="pendingUsersMessage" class="message" role="status"></p>
+</div>
+</section>
+
 </div>
 </div>
 </div>
@@ -1204,6 +1227,7 @@ async function showApplication(user,role){
     role.toUpperCase();
 
   $("adminRecoveryNav").hidden=role!=="admin";
+  $("adminUsersNav").hidden=role!=="admin";
   page("po");
   refreshAll();
   applyRolePermissions();
@@ -1430,6 +1454,56 @@ async function loadRecoveryRequests(){
 }
 
 $("refreshRecoveryRequests").onclick=loadRecoveryRequests;
+
+async function loadPendingUsers(){
+  if(currentRole!=="admin")return;
+  const body=$("pendingUserRows");
+  body.innerHTML='<tr><td colspan="5">Loading pending users...</td></tr>';
+  try{
+    const result=await callBackend("GET","/admin/pending-users");
+    const users=Array.isArray(result.users)?result.users:[];
+    if(!users.length){
+      body.innerHTML='<tr><td colspan="5">No accounts are waiting for approval.</td></tr>';
+      return;
+    }
+    body.innerHTML=users.map(user=>{
+      const registered=user.createdAt?new Date(user.createdAt).toLocaleString():"—";
+      const status=user.status?"Enabled":"Disabled";
+      const actions=
+        '<button class="btn" data-user-approve="reporter" data-id="'+esc(user.id)+'" type="button">Approve as Reporter</button> '+
+        '<button class="btn light" data-user-approve="viewer" data-id="'+esc(user.id)+'" type="button">Approve as Viewer</button> '+
+        '<button class="btn danger" data-user-reject="true" data-id="'+esc(user.id)+'" type="button">Reject</button>';
+      return '<tr><td>'+esc(user.name||"—")+'</td><td>'+esc(user.email||"—")+'</td><td>'+esc(registered)+'</td><td>'+status+(user.emailVerification?" · Email verified":" · Email not verified")+'</td><td><div class="action-group">'+actions+'</div></td></tr>';
+    }).join("");
+  }catch(err){
+    body.innerHTML='<tr><td colspan="5">Could not load pending users.</td></tr>';
+    showMessage("pendingUsersMessage",err.message,true);
+  }
+}
+
+$("refreshPendingUsers").onclick=loadPendingUsers;
+$("pendingUserRows").onclick=async event=>{
+  const approve=event.target.closest("[data-user-approve]");
+  const reject=event.target.closest("[data-user-reject]");
+  const button=approve||reject;
+  if(!button||currentRole!=="admin")return;
+  const id=button.dataset.id;
+  if(!id)return;
+  if(reject&&!confirm("Reject this registration? The account will be disabled."))return;
+  button.disabled=true;
+  try{
+    const path=reject
+      ?"/admin/pending-users/"+encodeURIComponent(id)+"/reject"
+      :"/admin/pending-users/"+encodeURIComponent(id)+"/approve";
+    const payload=reject?{}:{role:approve.dataset.userApprove};
+    const result=await callBackend("POST",path,payload);
+    showMessage("pendingUsersMessage",result.message||"User status updated.");
+    await loadPendingUsers();
+  }catch(err){
+    showMessage("pendingUsersMessage",err.message,true);
+    button.disabled=false;
+  }
+};
 $("recoveryRequestRows").onclick=async event=>{
   const button=event.target.closest("[data-recovery-action]");
   if(!button||currentRole!=="admin")return;
@@ -1545,12 +1619,17 @@ function page(name){
     movement:"Received & Delivered Reporting",
     history:"Report History",
     calc:"Calculated Quantity",
-    adminRecovery:"Password Recovery Requests"
+    adminRecovery:"Password Recovery Requests",
+    adminUsers:"Pending User Approvals"
   };
 
   $("pageTitle").textContent=titles[name]||"";
   if(name==="adminRecovery"){
     if(currentRole==="admin")loadRecoveryRequests();
+    else page("po");
+  }
+  if(name==="adminUsers"){
+    if(currentRole==="admin")loadPendingUsers();
     else page("po");
   }
 
