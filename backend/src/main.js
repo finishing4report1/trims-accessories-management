@@ -950,10 +950,42 @@ async function updatePurchaseOrder(req,res,orderId,errorLog) {
   const before={order:{buyer:existing.buyer,style:existing.style,colour:existing.colour,po:existing.po,orderDate:existing.orderDate,orderTotal:existing.orderTotal},sizes:related.sizes.map(x=>({size:x.sizeLabel,quantity:x.sizeOrder,position:x.sizePosition})),items:related.items.filter(x=>x.isActive!==false).map(x=>({name:x.itemName,mode:x.itemMode}))};
   const created=[];
   try {
-    // Size labels in movement_details are historical snapshots. Replacing PO sizes
-    // therefore does not rewrite or discard quantities already reported.
-    for(const row of related.sizes) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.sizes,rowId:row.$id});
-    await createSizeRows(db,orderId,data.sizes,created);
+    // Reconcile size rows in place. Reusing matching rows avoids unique-index
+    // conflicts and keeps existing size row IDs stable; movement_details remain
+    // historical snapshots and are never rewritten.
+    const matchedSizeIds=new Set();
+    for(const size of data.sizes){
+      const existingSize=related.sizes.find(row =>
+        !matchedSizeIds.has(row.$id) &&
+        normalize(row.sizeLabel)===normalize(size.size)
+      );
+      if(existingSize){
+        matchedSizeIds.add(existingSize.$id);
+        await db.updateRow({
+          databaseId:DATABASE,
+          tableId:TABLES.sizes,
+          rowId:existingSize.$id,
+          data:{
+            sizeLabel:size.size,
+            sizeOrder:size.quantity,
+            sizePosition:size.position
+          }
+        });
+      }else{
+        const row=await db.createRow({
+          databaseId:DATABASE,
+          tableId:TABLES.sizes,
+          rowId:ID.unique(),
+          data:{
+            poId:orderId,
+            sizeLabel:size.size,
+            sizeOrder:size.quantity,
+            sizePosition:size.position
+          }
+        });
+        created.push({tableId:TABLES.sizes,rowId:row.$id});
+      }
+    }
 
     // Keep item rows referenced by old movements unchanged. Archive the old active
     // structure and create the new structure so historic item names remain stable.
@@ -987,6 +1019,13 @@ async function updatePurchaseOrder(req,res,orderId,errorLog) {
     }
     await db.updateRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId,data:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total,updatedAt:new Date().toISOString()}});
     await saveEditHistory(db,"purchase_orders",orderId,user.id,before,{order:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total},sizes:data.sizes,items:requestedItems});
+    // Delete removed size rows only after the replacement structure and header
+    // have been saved successfully.
+    for(const row of related.sizes){
+      if(!matchedSizeIds.has(row.$id)){
+        await db.deleteRow({databaseId:DATABASE,tableId:TABLES.sizes,rowId:row.$id});
+      }
+    }
   } catch(err) {
     await rollbackCreated(db,created,errorLog);
     throw httpError(500,"Purchase Order update could not be completed. Refresh cloud records and contact the administrator if any details appear incomplete.");
@@ -1558,7 +1597,12 @@ if (
       message:
         status < 500
           ? err.message
-          : "Internal backend error.",
+          : "Purchase Order update failed inside the backend.",
+
+      details:
+        status >= 500
+          ? String(err.message || "No additional error detail.")
+          : undefined,
 
       status
 
