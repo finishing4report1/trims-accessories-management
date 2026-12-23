@@ -520,12 +520,7 @@ Refresh Cloud Records
 <div class="panel">
 
 <h2>Previously Saved Purchase Orders</h2>
-<!-- ADD ITEMS TO EXISTING PURCHASE ORDER -->
-
-<div class="panel">
-
-  <h2>Add Items to Existing Purchase Order</h2>
-  <div class="tablewrap">
+<div class="tablewrap">
 <table>
 <thead>
 <tr>
@@ -544,72 +539,8 @@ Refresh Cloud Records
 </table>
 </div>
 
-  <p class="muted">
-    Select a saved Purchase Order and add trims or
-    accessories without changing its order quantities.
-  </p>
-
-  <div class="grid4">
-
-    <div>
-      <label for="existingBuyer">Buyer</label>
-      <select id="existingBuyer"></select>
-    </div>
-
-    <div>
-      <label for="existingStyle">Style</label>
-      <select id="existingStyle"></select>
-    </div>
-
-    <div>
-      <label for="existingColour">Colour</label>
-      <select id="existingColour"></select>
-    </div>
-
-    <div>
-      <label for="existingPo">PO Number</label>
-      <select id="existingPo"></select>
-    </div>
-
-  </div>
-
-  <div class="grid4" style="margin-top:18px">
-
-    <div>
-      <label for="existingItemName">Item Name</label>
-      <input
-        id="existingItemName"
-        placeholder="e.g. Hangtag">
-    </div>
-
-    <div>
-      <label for="existingItemMode">Reporting Mode</label>
-      <select id="existingItemMode">
-        <option value="size">Size-wise</option>
-        <option value="flat">Not Size-wise</option>
-      </select>
-    </div>
-
-  </div>
-
-  <div class="row" style="margin-top:18px">
-
-    <button
-      class="btn"
-      id="saveExistingItem"
-      type="button">
-      Save Item
-    </button>
-
-  </div>
-
-  <p
-    id="existingItemMsg"
-    class="message"
-    role="status">
-  </p>
-
 </div>
+
 <!-- RECEIVED & DELIVERED -->
 
 <section class="tab" id="movement">
@@ -1582,18 +1513,23 @@ function poKey(p){
 
 function findPo(){
   const candidate={
-    buyer:$("buyer").value,
-    style:$("style").value,
-    colour:$("colour").value,
-    po:$("ponum").value
+    buyer:$("buyer").value.trim(),
+    style:$("style").value.trim(),
+    colour:$("colour").value.trim(),
+    po:$("ponum").value.trim()
   };
+
+  // An incomplete form is never a duplicate.
+  if(!Object.values(candidate).every(Boolean)){
+    return null;
+  }
 
   return store.pos.find(
     p=>poKey(p)===poKey(candidate)
-  );
+  ) || null;
 }
 
-function updatePoLock(){
+function updatePoLock(showDuplicateMessage=false){
   const duplicate=Boolean(findPo());
 
   $("savePo").disabled=
@@ -1602,12 +1538,14 @@ function updatePoLock(){
     savingPo ||
     duplicate;
 
-  if(duplicate){
+  if(showDuplicateMessage && duplicate){
     showMessage(
       "poMsg",
       "Duplicate Purchase Order. Saving blocked.",
       true
     );
+  } else if(showDuplicateMessage && !duplicate){
+    showMessage("poMsg","");
   }
 }
 
@@ -1615,7 +1553,7 @@ function updatePoLock(){
   .forEach(id=>{
     $(id).addEventListener(
       "input",
-      updatePoLock
+      ()=>updatePoLock(true)
     );
   });
 
@@ -2575,170 +2513,6 @@ $("printReport").onclick=()=>{
   window.print();
 };
 /* ============================================
-   ADD ITEMS TO EXISTING PURCHASE ORDER
-============================================ */
-
-let selectedExistingPo = null;
-let savingExistingItem = false;
-
-function refreshExistingPoSelectors() {
-
-    const buyer = $("existingBuyer").value;
-    const style = $("existingStyle").value;
-    const colour = $("existingColour").value;
-    const po = $("existingPo").value;
-
-    setOptions(
-        "existingBuyer",
-        unique(store.pos.map(p => p.buyer)),
-        buyer
-    );
-
-    const buyerRecords = store.pos.filter(
-        p => p.buyer === $("existingBuyer").value
-    );
-
-    setOptions(
-        "existingStyle",
-        unique(buyerRecords.map(p => p.style)),
-        style
-    );
-
-    const styleRecords = buyerRecords.filter(
-        p => p.style === $("existingStyle").value
-    );
-
-    setOptions(
-        "existingColour",
-        unique(styleRecords.map(p => p.colour)),
-        colour
-    );
-
-    const colourRecords = styleRecords.filter(
-        p => p.colour === $("existingColour").value
-    );
-
-    setOptions(
-        "existingPo",
-        unique(colourRecords.map(p => p.po)),
-        po
-    );
-
-    selectedExistingPo = colourRecords.find(
-        p => p.po === $("existingPo").value
-    ) || null;
-
-    $("saveExistingItem").disabled =
-        !canEdit() ||
-        !cloudReady ||
-        !selectedExistingPo ||
-        savingExistingItem;
-}
-
-[
-    "existingBuyer",
-    "existingStyle",
-    "existingColour",
-    "existingPo"
-].forEach(id => {
-
-    $(id).addEventListener("change", () => {
-
-        if (id === "existingBuyer") {
-            ["existingStyle", "existingColour", "existingPo"]
-                .forEach(k => $(k).value = "");
-        }
-
-        if (id === "existingStyle") {
-            ["existingColour", "existingPo"]
-                .forEach(k => $(k).value = "");
-        }
-
-        if (id === "existingColour") {
-            $("existingPo").value = "";
-        }
-
-        refreshExistingPoSelectors();
-    });
-});
-
-$("saveExistingItem").onclick = async () => {
-
-    if (
-        !canEdit() ||
-        !cloudReady ||
-        !selectedExistingPo ||
-        savingExistingItem
-    ) {
-        return;
-    }
-
-    const itemName =
-        $("existingItemName").value.trim();
-
-    const itemMode =
-        $("existingItemMode").value;
-
-    if (!itemName) {
-        showMessage(
-            "existingItemMsg",
-            "Enter an item name.",
-            true
-        );
-        return;
-    }
-
-    if (
-        selectedExistingPo.items.some(
-            i => norm(i.name) === norm(itemName)
-        )
-    ) {
-        showMessage(
-            "existingItemMsg",
-            "This item already exists for the selected PO.",
-            true
-        );
-        return;
-    }
-
-    savingExistingItem = true;
-    $("saveExistingItem").disabled = true;
-
-    try {
-
-        await callBackend(
-            "POST",
-            `/purchase-orders/${selectedExistingPo.id}/items`,
-            {
-                itemName,
-                itemMode
-            }
-        );
-
-        $("existingItemName").value = "";
-
-        await loadCloudPurchaseOrders();
-
-        showMessage(
-            "existingItemMsg",
-            "Item saved successfully to Appwrite Cloud."
-        );
-
-    } catch (err) {
-
-        showMessage(
-            "existingItemMsg",
-            "Save failed: " + err.message,
-            true
-        );
-
-    } finally {
-
-        savingExistingItem = false;
-        refreshExistingPoSelectors();
-    }
-};
-/* ============================================
    REFRESH
 ============================================ */
 
@@ -2748,7 +2522,6 @@ function refreshAll(){
     refreshMovement();
     renderTransactions();
     searchHistory();
-    refreshExistingPoSelectors();
     updatePoLock();
 }
 
