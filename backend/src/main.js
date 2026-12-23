@@ -1,265 +1,84 @@
 import { Client, TablesDB } from "node-appwrite";
 
-// ============================================
-// TRIMS & ACCESSORIES MANAGEMENT
-// APPWRITE BACKEND
-// ============================================
-
-export default async (context) => {
-
-  const { req, res, log, error } = context;
-
+export default async ({ req, res, error }) => {
   try {
-
-    // ========================================
-    // 1. HEALTH CHECK
-    // ========================================
-
-    if (
-      req.path === "/health" ||
-      req.path === "/"
-    ) {
-
+    // Health check
+    if (req.path === "/" || req.path === "/health") {
       return res.json({
-
         success: true,
-
-        application:
-          "Trims Accessories Management",
-
-        service:
-          "Appwrite Backend",
-
-        status:
-          "Running"
-
-      }, 200);
-
+        application: "Trims Accessories Management",
+        status: "Running"
+      });
     }
 
-
-    // ========================================
-    // 2. RUNTIME CONFIGURATION CHECK
-    // ========================================
-
+    // Runtime configuration check
     if (req.path === "/runtime-check") {
-
-      const endpoint =
-        process.env.APPWRITE_ENDPOINT;
-
-      const project =
-        process.env.APPWRITE_PROJECT_ID;
-
-      const database =
-        process.env.APPWRITE_DATABASE_ID;
-
-      // Appwrite Function runtime credential
-      const apiKey =
-        req.headers["x-appwrite-key"];
-
       return res.json({
-
         success: true,
-
-        message:
-          "Runtime configuration checked",
-
-        endpointConfigured:
-          Boolean(endpoint),
-
-        projectConfigured:
-          Boolean(project),
-
-        databaseConfigured:
-          Boolean(database),
-
-        runtimeKeyAvailable:
-          Boolean(apiKey),
-
-        databaseConnectionTested:
-          false
-
-      }, 200);
-
+        endpointConfigured: Boolean(
+          process.env.APPWRITE_ENDPOINT
+        ),
+        projectConfigured: Boolean(
+          process.env.APPWRITE_PROJECT_ID
+        ),
+        databaseConfigured: Boolean(
+          process.env.APPWRITE_DATABASE_ID
+        ),
+        runtimeKeyAvailable: Boolean(
+          req.headers["x-appwrite-key"]
+        )
+      });
     }
 
-
-    // ========================================
-    // 3. DATABASE CONNECTION TEST
-    // ========================================
-
+    // Database connection test
     if (req.path === "/db-test") {
+      const endpoint = process.env.APPWRITE_ENDPOINT;
+      const project = process.env.APPWRITE_PROJECT_ID;
+      const database = process.env.APPWRITE_DATABASE_ID;
+      const apiKey = req.headers["x-appwrite-key"];
 
-      // --------------------------------------
-      // Read environment variables
-      // --------------------------------------
-
-      const endpoint =
-        process.env.APPWRITE_ENDPOINT;
-
-      const project =
-        process.env.APPWRITE_PROJECT_ID;
-
-      const database =
-        process.env.APPWRITE_DATABASE_ID;
-
-      // --------------------------------------
-      // Read runtime API key
-      // --------------------------------------
-
-      const apiKey =
-        req.headers["x-appwrite-key"];
-
-      // --------------------------------------
-      // Validate configuration
-      // --------------------------------------
-
-      if (
-        !endpoint ||
-        !project ||
-        !database ||
-        !apiKey
-      ) {
-
+      if (!endpoint || !project || !database || !apiKey) {
         return res.json({
-
           success: false,
-
-          message:
-            "Required backend configuration is missing",
-
-          endpointConfigured:
-            Boolean(endpoint),
-
-          projectConfigured:
-            Boolean(project),
-
-          databaseConfigured:
-            Boolean(database),
-
-          runtimeKeyAvailable:
-            Boolean(apiKey)
-
+          message: "Backend configuration is missing",
+          endpointConfigured: Boolean(endpoint),
+          projectConfigured: Boolean(project),
+          databaseConfigured: Boolean(database),
+          runtimeKeyAvailable: Boolean(apiKey)
         }, 500);
-
       }
 
-
-      // =====================================
-      // 4. CREATE APPWRITE CLIENT
-      // =====================================
-
       const client = new Client()
-
         .setEndpoint(endpoint)
-
         .setProject(project)
-
         .setKey(apiKey);
 
-
-      // =====================================
-      // 5. INITIALIZE TABLESDB
-      // =====================================
-
-      const tablesDB =
-        new TablesDB(client);
-
-
-      // =====================================
-      // 6. TEST DATABASE ACCESS
-      // =====================================
+      const tablesDB = new TablesDB(client);
 
       const result = await tablesDB.get({
-
         databaseId: database
-
       });
 
-
-      // =====================================
-      // 7. RETURN SUCCESS
-      // =====================================
-
       return res.json({
-
         success: true,
-
-        message:
-          "Database connection successful",
-
-        application:
-          "Trims Accessories Management",
-
-        databaseId:
-          result.$id,
-
-        databaseName:
-          result.name,
-
-        backendStatus:
-          "Connected",
-
-        timestamp:
-          new Date().toISOString()
-
-      }, 200);
-
+        message: "Database connection successful",
+        databaseId: result.$id,
+        databaseName: result.name
+      });
     }
 
-
-    // ========================================
-    // 8. UNKNOWN ENDPOINT
-    // ========================================
-
     return res.json({
-
       success: false,
-
-      message:
-        "Endpoint not found",
-
-      availableEndpoints: [
-
-        "/health",
-
-        "/runtime-check",
-
-        "/db-test"
-
-      ]
-
+      message: "Endpoint not found"
     }, 404);
 
-
   } catch (err) {
-
-    // ========================================
-    // 9. ERROR HANDLING
-    // ========================================
-
-    // Log only the error category and status.
-    // Never log API keys or authorization headers.
-
-    error(
-      `Backend error: ${err.code || "unknown"}`
-    );
+    error(`Backend error code: ${err.code || "unknown"}`);
 
     return res.json({
-
       success: false,
-
-      message:
-        "Backend execution failed",
-
-      errorType:
-        err.code || "unknown",
-
-      status:
-        "Failed"
-
+      message: "Backend execution failed",
+      errorType: err.code || "unknown"
     }, 500);
-
   }
-
 };
