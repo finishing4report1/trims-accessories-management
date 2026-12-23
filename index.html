@@ -863,6 +863,11 @@ function formatDate(value){
   return match[3]+"/"+match[2]+"/"+match[1];
 }
 
+const dateFilterValue = id => {
+  const raw=$(id).value.trim();
+  return raw ? (dateToISO(raw) || "__INVALID_DATE__") : "";
+};
+
 const today = () => {
   const d = new Date();
   const local = new Date(d.getTime()-d.getTimezoneOffset()*60000);
@@ -1648,7 +1653,7 @@ $("savePo").onclick=async()=>{
   };
 
   if(
-    !p.date ||
+    !dateToISO(p.date) ||
     !p.buyer ||
     !p.style ||
     !p.colour ||
@@ -2130,7 +2135,7 @@ $("saveMovement").onclick=async()=>{
 ============================================ */
 
 function renderTransactions(){
-  const date=dateToISO($("txDate").value);
+  const date=dateFilterValue("txDate");
   const query=norm($("txSearch").value);
   const type=$("txType").value;
 
@@ -2212,7 +2217,7 @@ $("txClear").onclick=()=>{
 
 function searchHistory(){
   const filters={
-    date:dateToISO($("hDate").value),
+    date:dateFilterValue("hDate"),
     buyer:norm($("hBuyer").value),
     style:norm($("hStyle").value),
     colour:norm($("hColour").value),
