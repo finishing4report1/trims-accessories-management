@@ -1083,6 +1083,7 @@ function canEdit(){
 
 let editingPoId=null;
 let editingMovementId=null;
+let movementEditLabels=null;
 let pendingDelete=null;
 function showDeleteWarning(message,action){
   if(currentRole!=="admin")return;
@@ -2073,13 +2074,16 @@ function renderMovementEditor(){
   }
 
   if(item.mode==="size"){
+    const movementLabels=Array.isArray(movementEditLabels)&&movementEditLabels.length
+      ?movementEditLabels
+      :activePo.sizes;
     $("movementEditor").innerHTML=`
       <div class="tablewrap">
       <table>
       <thead>
       <tr>
       <th>Size</th>
-      ${activePo.sizes.map(s=>
+      ${movementLabels.map(s=>
         `<th>${esc(s)}</th>`
       ).join("")}
       <th>Total</th>
@@ -2088,7 +2092,7 @@ function renderMovementEditor(){
       <tbody>
       <tr>
       <th>Quantity</th>
-      ${activePo.sizes.map((s,i)=>`
+      ${movementLabels.map((s,i)=>`
         <td>
         <input data-mqty="${i}"
           data-size-label="${esc(s)}"
@@ -2213,7 +2217,9 @@ $("saveMovement").onclick=async()=>{
   $("saveMovement").disabled=true;
   showMessage("mMsg",editingMovementId?"Updating transaction in Appwrite Cloud...":"Saving transaction to Appwrite Cloud...");
   try{
-    const labels=item.mode==="size"?activePo.sizes:["Overall"];
+    const labels=item.mode==="size"
+      ?(Array.isArray(movementEditLabels)&&movementEditLabels.length?movementEditLabels:activePo.sizes)
+      :["Overall"];
     const path=editingMovementId?"/movements/"+encodeURIComponent(editingMovementId):"/movements";
     const method=editingMovementId?"PUT":"POST";
     const payload=editingMovementId
@@ -2221,6 +2227,7 @@ $("saveMovement").onclick=async()=>{
       :{poId:activePo.id,itemId:item.id,date:movement.date,type:movement.type,values};
     const result=await callBackend(method,path,payload);
     editingMovementId=null;
+    movementEditLabels=null;
     $("saveMovement").textContent="Save to Appwrite Cloud";
     $("cancelMovementEdit").hidden=true;
     const loaded=await loadCloudMovements();
@@ -2234,6 +2241,7 @@ $("saveMovement").onclick=async()=>{
 
 $("cancelMovementEdit").onclick=()=>{
   editingMovementId=null;
+  movementEditLabels=null;
   $("saveMovement").textContent="Save to Appwrite Cloud";
   $("cancelMovementEdit").hidden=true;
   $("mDate").value="";
@@ -2257,6 +2265,10 @@ function startEditMovement(movementId){
   const item=po.items.find(x=>x.id===m.itemId)||po.items.find(x=>x.name===m.item);
   if(!item){alert("The linked item could not be found. No changes were made.");return;}
   editingMovementId=m.id;
+  // Preserve transaction size labels if the PO structure was edited later.
+  movementEditLabels=Array.isArray(m.labels)&&m.labels.length
+    ?m.labels.slice()
+    :po.sizes.slice();
   $("mBuyer").value=po.buyer;
   refreshMovement();
   $("mStyle").value=po.style;
