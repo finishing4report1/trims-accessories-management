@@ -698,7 +698,7 @@ Cloud-saved Received & Delivered transactions appear here.
 
 <div>
 <label for="txDate">Date</label>
-<input id="txDate" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" autocomplete="off">
+<input id="txDate" type="date" autocomplete="off">
 </div>
 
 <div>
@@ -765,7 +765,7 @@ its item-wise quantity report.
 
 <div>
 <label for="hDate">Report Date</label>
-<input id="hDate" type="text" inputmode="numeric" placeholder="DD/MM/YYYY" autocomplete="off">
+<input id="hDate" type="date" autocomplete="off">
 </div>
 
 <div>
@@ -976,19 +976,8 @@ const today = () => {
   return local.toISOString().slice(0,10);
 };
 
-["txDate","hDate"].forEach(id=>{
-  const field=$(id);
-  field.addEventListener("input",()=>{
-    const digits=field.value.replace(/\D/g,"").slice(0,8);
-    if(digits.length>4){
-      field.value=digits.slice(0,2)+"/"+digits.slice(2,4)+"/"+digits.slice(4);
-    }else if(digits.length>2){
-      field.value=digits.slice(0,2)+"/"+digits.slice(2);
-    }else{
-      field.value=digits;
-    }
-  });
-});
+// Native date inputs provide the mobile calendar picker for Report History
+// and Calculated Quantity filters.
 
 function showMessage(id,text,isError=false){
   const element=$(id);
@@ -2709,6 +2698,11 @@ function searchHistory(){
 }
 
 $("searchHistory").onclick=searchHistory;
+$("hDate").addEventListener("change",()=>{
+  searchHistory();
+  if(selectedHistory)renderHistory();
+});
+$("txDate").addEventListener("change",renderTransactions);
 
 $("resetHistory").onclick=()=>{
   [
@@ -2741,6 +2735,7 @@ function renderHistory(){
       `<td>${Number(v).toLocaleString()}</td>`
     ).join("");
 
+  const selectedReportDate=dateFilterValue("hDate");
   let output=`
     <div class="reportTitle">
     <h2>Trims & Accessories Item Movement Report</h2>
@@ -2755,6 +2750,7 @@ function renderHistory(){
     <span class="muted">
     Order Date: ${esc(formatDate(p.date))}
     </span>
+    ${selectedReportDate?`<p><b>Quantity calculation date:</b> ${esc(formatDate(selectedReportDate))}</p>`:'<p><b>Quantity calculation:</b> All transaction dates</p>'}
     </div>
   `;
 
@@ -2791,9 +2787,11 @@ function renderHistory(){
   }
 
   for(const item of p.items){
+    const selectedDate=dateFilterValue("hDate");
     const moves=store.moves.filter(
       m=>m.poId===p.id &&
-         m.item===item.name
+         m.item===item.name &&
+         (!selectedDate || m.date===selectedDate)
     ).sort(
       (a,b)=>a.date.localeCompare(b.date)
     );
@@ -2829,7 +2827,7 @@ function renderHistory(){
       </thead>
       <tbody>
       <tr>
-      <td>${esc(p.date)}</td>
+      <td>${esc(formatDate(p.date))}</td>
       <td><b>Order Quantity</b></td>
       ${cells(order)}
       <td><b>${total(order).toLocaleString()}</b></td>
@@ -2907,6 +2905,7 @@ function renderHistory(){
     </p>
     <p class="muted">
     Note: Received and Delivered quantities are retrieved from Appwrite Cloud.
+    ${selectedReportDate?'Only transactions on the selected calculation date are included in the quantity totals.':'All transaction dates are included in the quantity totals.'}
     </p>
   `;
 
