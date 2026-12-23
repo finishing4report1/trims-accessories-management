@@ -377,10 +377,7 @@ Back to Login
 
 <div class="warning">
 <strong>Development version:</strong>
-Purchase Orders use Appwrite Cloud when the backend
-connection succeeds. Received & Delivered reporting
-still uses local demonstration storage.
-Do not enter confidential production data.
+Purchase Orders and Received & Delivered reports use Appwrite Cloud. Transactions are saved centrally and can be viewed after signing in from another device.
 </div>
 
 <!-- PURCHASE ORDER -->
@@ -552,8 +549,7 @@ Select previously saved Purchase Order information.
 </p>
 
 <div class="warning">
-Received & Delivered saving is not yet connected to
-Appwrite Cloud. This page uses local demonstration records.
+Received & Delivered transactions are saved to Appwrite Cloud. Select a saved Purchase Order and item before entering quantities.
 </div>
 
 <div class="panel">
@@ -623,7 +619,7 @@ Total Quantity:
 <div class="row no-print">
 
 <button class="btn" id="saveMovement" type="button">
-Save Demo Report
+Save to Appwrite Cloud
 </button>
 
 <button class="btn light" id="clearMovement" type="button">
@@ -645,7 +641,7 @@ Clear Quantities
 <h1>Received & Delivered Report History</h1>
 
 <div class="warning">
-Only locally saved demonstration transactions appear here.
+Cloud-saved Received & Delivered transactions appear here.
 </div>
 
 <div class="panel">
@@ -1039,7 +1035,8 @@ async function showApplication(user,role){
   refreshAll();
   applyRolePermissions();
 
-  await loadCloudPurchaseOrders();
+  const ordersLoaded=await loadCloudPurchaseOrders();
+  if(ordersLoaded) await loadCloudMovements();
 }
 
 function showLoginScreen(){
@@ -1255,48 +1252,16 @@ $("logoutButton").onclick=async()=>{
 /* ============================================
    DATA
 
-   Purchase Orders:
+   Purchase Orders and Received/Delivered:
    Appwrite Cloud
-
-   Received/Delivered:
-   Local demo only
 ============================================ */
 
-const DEMO_KEY="trims_accessories_demo_v1";
-
-let store={
-  pos:[],
-  moves:[]
-};
-
+let store={pos:[],moves:[]};
 let items=[];
 let activePo=null;
 let selectedHistory=null;
 let savingPo=false;
-
-try{
-  const raw=localStorage.getItem(DEMO_KEY);
-
-  if(raw){
-    const parsed=JSON.parse(raw);
-
-    if(Array.isArray(parsed.moves)){
-      store.moves=parsed.moves;
-    }
-  }
-}catch{
-  store.moves=[];
-}
-
-function persistDemoMovements(){
-  localStorage.setItem(
-    DEMO_KEY,
-    JSON.stringify({
-      pos:[],
-      moves:store.moves
-    })
-  );
-}
+let movementsReady=false;
 
 /* ============================================
    NAVIGATION
@@ -2071,27 +2036,12 @@ function proposedMove(){
 
 function checkMoveDuplicate(){
   const item=chosenItem();
-
-  const duplicate=Boolean(
-    activePo &&
-    item &&
-    store.moves.some(
-      m=>moveKey(m)===moveKey(proposedMove())
-    )
-  );
-
-  $("saveMovement").disabled=
-    !canEdit() ||
-    duplicate ||
-    !activePo ||
-    !item;
-
-  if(duplicate){
-    showMessage(
-      "mMsg",
-      "Duplicate demo transaction. Saving blocked.",
-      true
-    );
+  const duplicate=Boolean(activePo && item && store.moves.some(m=>moveKey(m)===moveKey(proposedMove())));
+  $("saveMovement").disabled=!canEdit() || !movementsReady || duplicate || !activePo || !item;
+  if(!movementsReady){
+    showMessage("mMsg","Connecting to Appwrite Cloud. Saving is unavailable until cloud records load.",true);
+  }else if(duplicate){
+    showMessage("mMsg","A transaction of this type already exists for this item and date. Saving blocked.",true);
   }
 }
 
@@ -2105,61 +2055,50 @@ $("clearMovement").onclick=()=>{
   movementTotal();
 };
 
-/* ============================================
-   SAVE LOCAL DEMO MOVEMENT
-============================================ */
+async function loadCloudMovements(){
+  movementsReady=false;
+  checkMoveDuplicate();
+  try{
+    const result=await callBackend("GET","/movements");
+    if(!Array.isArray(result.movements)) throw new Error("Invalid movement response from backend.");
+    store.moves=result.movements.map(m=>({id:m.id,poId:m.poId,itemId:m.itemId,item:m.item,date:m.date,type:m.type,values:Array.isArray(m.values)?m.values:[],labels:Array.isArray(m.labels)?m.labels:[]}));
+    movementsReady=true;
+    renderTransactions();
+    searchHistory();
+    refreshMovement();
+    checkMoveDuplicate();
+    showMessage("mMsg","Received & Delivered cloud records loaded successfully.");
+    return true;
+  }catch(err){
+    movementsReady=false;
+    store.moves=[];
+    renderTransactions();
+    searchHistory();
+    checkMoveDuplicate();
+    showMessage("mMsg","Appwrite cloud records could not be loaded: "+err.message,true);
+    return false;
+  }
+}
 
-$("saveMovement").onclick=()=>{
-  if(!canEdit())return;
-
+$("saveMovement").onclick=async()=>{
+  if(!canEdit() || !movementsReady)return;
   const item=chosenItem();
   const movement=proposedMove();
-
-  if(!activePo || !item || !movement.date){
-    showMessage(
-      "mMsg",
-      "Select PO, item and date.",
-      true
-    );
-    return;
-  }
-
-  if(store.moves.some(
-    m=>moveKey(m)===moveKey(movement)
-  )){
-    checkMoveDuplicate();
-    return;
-  }
-
+  if(!activePo || !item || !movement.date){showMessage("mMsg","Select PO, item and date.",true);return;}
+  if(store.moves.some(m=>moveKey(m)===moveKey(movement))){checkMoveDuplicate();return;}
   const values=movementValues();
-
-  if(
-    !values.length ||
-    values.some(v=>v===null) ||
-    values.every(v=>v===0)
-  ){
-    showMessage(
-      "mMsg",
-      "Enter valid positive quantities.",
-      true
-    );
-    return;
-  }
-
-  movement.values=values;
-  movement.id=crypto.randomUUID();
-
-  store.moves.push(movement);
-  persistDemoMovements();
-
-  renderTransactions();
-  searchHistory();
-  checkMoveDuplicate();
-
-  showMessage(
-    "mMsg",
-    "Saved locally for demonstration only. Not saved to Appwrite Cloud."
-  );
+  if(!values.length || values.some(v=>v===null) || values.every(v=>v===0)){showMessage("mMsg","Enter valid positive quantities.",true);return;}
+  $("saveMovement").disabled=true;
+  showMessage("mMsg","Saving transaction to Appwrite Cloud...");
+  try{
+    const result=await callBackend("POST","/movements",{poId:activePo.id,itemId:item.id,date:movement.date,type:movement.type,values});
+    const loaded=await loadCloudMovements();
+    if(!loaded) throw new Error("The transaction was accepted, but refreshing cloud records failed. Check Report History before retrying.");
+    document.querySelectorAll("[data-mqty]").forEach(e=>e.value="");
+    movementTotal();
+    checkMoveDuplicate();
+    showMessage("mMsg",(result.message || "Transaction saved to Appwrite Cloud.")+" Total: "+Number(result.totalQty||0).toLocaleString());
+  }catch(err){showMessage("mMsg","Save failed: "+err.message,true);checkMoveDuplicate();}
 };
 
 /* ============================================
@@ -2225,7 +2164,7 @@ function renderTransactions(){
       </tr>
     `;
   }).join("") ||
-  '<tr><td colspan="9">No matching demo records.</td></tr>';
+  '<tr><td colspan="9">No matching cloud records.</td></tr>';
 }
 
 ["txDate","txSearch","txType"]
@@ -2492,8 +2431,7 @@ function renderHistory(){
     Order Balance = Order Quantity - Delivered
     </p>
     <p class="muted">
-    Note: Received and Delivered quantities are
-    local demonstration records in this version.
+    Note: Received and Delivered quantities are retrieved from Appwrite Cloud.
     </p>
   `;
 
