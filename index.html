@@ -371,6 +371,10 @@ Back to Login
 ∑ Calculated Quantity
 </button>
 
+<button class="nav" id="adminRecoveryNav" data-page="adminRecovery" type="button" hidden>
+⚿ Password Recovery Requests
+</button>
+
 <button class="nav" id="logoutButton" type="button">
 ↩ Logout
 </button>
@@ -808,6 +812,25 @@ Select a Purchase Order to display the report.
 
 </section>
 
+<!-- ADMIN PASSWORD RECOVERY -->
+<section class="tab" id="adminRecovery">
+<h1>Password Recovery Requests</h1>
+<p class="muted">Review account recovery requests. Approving a request sends an Appwrite password-reset email.</p>
+<div class="panel">
+<div class="row no-print" style="justify-content:space-between;margin-bottom:14px">
+<strong>Pending and reviewed requests</strong>
+<button class="btn light" id="refreshRecoveryRequests" type="button">Refresh Requests</button>
+</div>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Email</th><th>Requested At</th><th>Status</th><th>Reviewed At</th><th>Actions</th></tr></thead>
+<tbody id="recoveryRequestRows"><tr><td colspan="5">Select this page to load requests.</td></tr></tbody>
+</table>
+</div>
+<p id="adminRecoveryMessage" class="message" role="status"></p>
+</div>
+</section>
+
 </div>
 </div>
 </div>
@@ -1050,6 +1073,28 @@ async function callBackend(
   return result;
 }
 
+async function callPublicBackend(method,path,data=null){
+  const execution=await appwriteRequest(
+    `/functions/${BACKEND_FUNCTION_ID}/executions`,
+    "POST",
+    {
+      body:data===null?"":JSON.stringify(data),
+      async:false,
+      path,
+      method,
+      headers:{"content-type":"application/json"}
+    }
+  );
+  let result;
+  try{result=JSON.parse(execution.responseBody||"{}");}
+  catch{throw new Error("Backend returned invalid JSON.");}
+  const status=Number(execution.responseStatusCode||0);
+  if(status<200||status>=300||result.success===false){
+    throw new Error(result.message||"Request failed ("+status+").");
+  }
+  return result;
+}
+
 /* ============================================
    AUTHENTICATION
 ============================================ */
@@ -1141,6 +1186,7 @@ async function showApplication(user,role){
   $("userRole").textContent=
     role.toUpperCase();
 
+  $("adminRecoveryNav").hidden=role!=="admin";
   page("po");
   refreshAll();
   applyRolePermissions();
@@ -1323,24 +1369,107 @@ $("showForgot").onclick=()=>
 $("backLogin2").onclick=()=>
   showAuthView("loginView");
 
-$("recoveryButton").onclick=()=>{
+$("recoveryButton").onclick=async()=>{
   const email=$("recoveryEmail").value.trim();
-
   if(!email){
-    showMessage(
-      "recoveryMessage",
-      "Enter your registered email.",
-      true
-    );
+    showMessage("recoveryMessage","Enter your registered email.",true);
     return;
   }
-
-  showMessage(
-    "recoveryMessage",
-    "Administrator-approved password recovery is not active yet. Contact your Administrator.",
-    true
-  );
+  $("recoveryButton").disabled=true;
+  try{
+    const result=await callPublicBackend("POST","/password-recovery-requests",{email});
+    showMessage("recoveryMessage",result.message||"Request submitted.");
+    $("recoveryEmail").value="";
+  }catch(err){
+    showMessage("recoveryMessage",err.message,true);
+  }finally{
+    $("recoveryButton").disabled=false;
+  }
 };
+
+async function loadRecoveryRequests(){
+  if(currentRole!=="admin")return;
+  const body=$("recoveryRequestRows");
+  body.innerHTML='<tr><td colspan="5">Loading requests...</td></tr>';
+  try{
+    const result=await callBackend("GET","/admin/password-recovery-requests");
+    const requests=Array.isArray(result.requests)?result.requests:[];
+    if(!requests.length){
+      body.innerHTML='<tr><td colspan="5">No password recovery requests.</td></tr>';
+      return;
+    }
+    body.innerHTML=requests.map(r=>{
+      const requested=r.requestedAt?new Date(r.requestedAt).toLocaleString():"";
+      const reviewed=r.reviewedAt?new Date(r.reviewedAt).toLocaleString():"—";
+      const actions=r.status==="pending"
+        ?'<button class="btn" data-recovery-action="approve" data-id="'+esc(r.id)+'" type="button">Approve & Send Email</button> <button class="btn danger" data-recovery-action="reject" data-id="'+esc(r.id)+'" type="button">Reject</button>'
+        :"—";
+      return '<tr><td>'+esc(r.email)+'</td><td>'+esc(requested)+'</td><td>'+esc(r.status)+'</td><td>'+esc(reviewed)+'</td><td><div class="action-group">'+actions+'</div></td></tr>';
+    }).join("");
+  }catch(err){
+    body.innerHTML='<tr><td colspan="5">Could not load requests.</td></tr>';
+    showMessage("adminRecoveryMessage",err.message,true);
+  }
+}
+
+$("refreshRecoveryRequests").onclick=loadRecoveryRequests;
+$("recoveryRequestRows").onclick=async event=>{
+  const button=event.target.closest("[data-recovery-action]");
+  if(!button||currentRole!=="admin")return;
+  const action=button.dataset.recoveryAction;
+  const id=button.dataset.id;
+  if(!id)return;
+  button.disabled=true;
+  try{
+    const result=await callBackend("POST","/admin/password-recovery-requests/"+encodeURIComponent(id)+"/"+action,{});
+    showMessage("adminRecoveryMessage",result.message||"Request updated.");
+    await loadRecoveryRequests();
+  }catch(err){
+    showMessage("adminRecoveryMessage",err.message,true);
+    button.disabled=false;
+  }
+};
+
+$("resetPasswordButton").onclick=async()=>{
+  const params=new URLSearchParams(window.location.search);
+  const userId=params.get("userId");
+  const secret=params.get("secret");
+  const password=$("resetPassword").value;
+  const confirm=$("resetConfirm").value;
+  if(!userId||!secret){
+    showMessage("resetMessage","The recovery link is incomplete or invalid.",true);
+    return;
+  }
+  if(password.length<12){
+    showMessage("resetMessage","Password must contain at least 12 characters.",true);
+    return;
+  }
+  if(password!==confirm){
+    showMessage("resetMessage","Passwords do not match.",true);
+    return;
+  }
+  $("resetPasswordButton").disabled=true;
+  try{
+    await appwriteRequest("/account/recovery","PUT",{userId,secret,password});
+    showMessage("resetMessage","Password updated successfully. You can now sign in.");
+    $("resetPassword").value="";
+    $("resetConfirm").value="";
+    window.history.replaceState({},document.title,window.location.pathname);
+  }catch(err){
+    showMessage("resetMessage",err.message,true);
+  }finally{
+    $("resetPasswordButton").disabled=false;
+  }
+};
+
+function checkRecoveryLink(){
+  const params=new URLSearchParams(window.location.search);
+  if(params.has("userId")&&params.has("secret")){
+    showAuthView("resetView");
+    $("auth").style.display="grid";
+    $("shell").style.display="none";
+  }
+}
 
 /* ============================================
    LOGOUT
@@ -1398,10 +1527,15 @@ function page(name){
     po:"Purchase Order",
     movement:"Received & Delivered Reporting",
     history:"Report History",
-    calc:"Calculated Quantity"
+    calc:"Calculated Quantity",
+    adminRecovery:"Password Recovery Requests"
   };
 
-  $("pageTitle").textContent=titles[name];
+  $("pageTitle").textContent=titles[name]||"";
+  if(name==="adminRecovery"){
+    if(currentRole==="admin")loadRecoveryRequests();
+    else page("po");
+  }
 
   if(name==="movement")refreshMovement();
   if(name==="history")renderTransactions();
@@ -2705,6 +2839,9 @@ function refreshAll(){
 ============================================ */
 
 async function initializeApp(){
+  checkRecoveryLink();
+  if(new URLSearchParams(window.location.search).has("userId") &&
+     new URLSearchParams(window.location.search).has("secret")) return;
   try{
     const user=await getCurrentUser();
     const role=getRole(user);
