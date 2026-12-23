@@ -2508,8 +2508,10 @@ function startEditMovement(movementId){
   renderMovementEditor();
   $("mDate").value=formatDate(m.date);
   $("mType").value=m.type;
+  // page("movement") calls refreshMovement(), which rebuilds the quantity
+  // inputs. Switch pages before restoring saved values so they are not cleared.
+  page("movement");
   // Restore quantities by their actual size labels, not only by array position.
-  // This protects the edit form if Appwrite returns size rows in a different order.
   const savedLabels=Array.isArray(m.labels)?m.labels:[];
   const savedValues=Array.isArray(m.values)?m.values:[];
   const valuesByLabel=new Map();
@@ -2526,7 +2528,6 @@ function startEditMovement(movementId){
   movementTotal();
   $("saveMovement").textContent="Update Transaction";
   $("cancelMovementEdit").hidden=false;
-  page("movement");
   window.scrollTo({top:0,behavior:"smooth"});
   showMessage("mMsg","Editing saved transaction. Update the date, type or quantities, then click Update Transaction.");
 }
