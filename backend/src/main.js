@@ -39,7 +39,9 @@ const TABLES = {
   orders: "purchase_orders",
   sizes: "po_sizes",
   items: "po_items",
-  history: "edit_history"
+  history: "edit_history",
+  movements: "item_movements",
+  movementDetails: "movement_details"
 };
 
 /*
@@ -1097,7 +1099,6 @@ async function updatePurchaseOrder(
 }
 
 /*
-/*
 ==================================================
 ADD ITEM TO EXISTING PURCHASE ORDER
 ==================================================
@@ -1210,6 +1211,117 @@ async function addItemToPurchaseOrder(req, res, orderId) {
     addedBy: user.id
   });
 }
+
+/*
+==================================================
+RECEIVED / DELIVERED CLOUD TRANSACTIONS
+==================================================
+*/
+
+async function getMovements(req, res) {
+  await authenticate(req, ["admin", "reporter", "viewer"]);
+  const db = dbClient(req);
+  const [movements, orders, items, sizes] = await Promise.all([
+    listAllRows(db, TABLES.movements),
+    listAllRows(db, TABLES.orders),
+    listAllRows(db, TABLES.items),
+    listAllRows(db, TABLES.sizes)
+  ]);
+  const details = await listAllRows(db, TABLES.movementDetails);
+  const orderById = new Map(orders.map(x => [x.$id, x]));
+  const itemById = new Map(items.map(x => [x.$id, x]));
+  const sizesByPo = new Map();
+  for (const row of sizes) {
+    if (!sizesByPo.has(row.poId)) sizesByPo.set(row.poId, []);
+    sizesByPo.get(row.poId).push(row);
+  }
+  for (const rows of sizesByPo.values()) rows.sort((a,b)=>a.sizePosition-b.sizePosition);
+  const detailsByMovement = new Map();
+  for (const d of details) {
+    if (!detailsByMovement.has(d.movementId)) detailsByMovement.set(d.movementId, []);
+    detailsByMovement.get(d.movementId).push(d);
+  }
+  const output = movements.map(m => {
+    const item = itemById.get(m.itemId);
+    const po = orderById.get(m.poId);
+    const poSizes = sizesByPo.get(m.poId) || [];
+    const detailRows = detailsByMovement.get(m.$id) || [];
+    const bySize = new Map(detailRows.map(d => [d.sizeLabel, d.quantity]));
+    const labels = item?.itemMode === "size" ? poSizes.map(x=>x.sizeLabel) : ["Overall"];
+    return {
+      id: m.$id, poId: m.poId, itemId: m.itemId,
+      item: item?.itemName || "Unknown item",
+      date: m.reportDate?.slice(0,10) || "",
+      type: m.movementType,
+      totalQty: m.totalQty,
+      values: labels.map(label => bySize.get(label) || 0),
+      labels,
+      buyer: po?.buyer || "", style: po?.style || "",
+      colour: po?.colour || "", po: po?.po || ""
+    };
+  });
+  return respond(res, 200, { success:true, movements:output });
+}
+
+async function createMovement(req, res) {
+  const user = await authenticate(req, ["admin", "reporter"]);
+  const data = getBody(req);
+  const poId = clean(data.poId);
+  const itemId = clean(data.itemId);
+  const date = clean(data.date);
+  const type = clean(data.type);
+  const values = data.values;
+  if (!poId || !itemId || !validDate(date) || !["Received","Delivered"].includes(type)) {
+    throw httpError(400, "Select a valid Purchase Order, item, date and transaction type.");
+  }
+  if (!Array.isArray(values) || values.length < 1 || values.length > 100 || values.some(v=>!validQuantity(v)) || values.every(v=>v===0)) {
+    throw httpError(400, "Enter valid non-zero quantities.");
+  }
+  const db = dbClient(req);
+  let po, item;
+  try {
+    [po,item] = await Promise.all([
+      db.getRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:poId}),
+      db.getRow({databaseId:DATABASE,tableId:TABLES.items,rowId:itemId})
+    ]);
+  } catch { throw httpError(404, "Purchase Order or item not found."); }
+  if (item.poId !== poId) throw httpError(400, "Selected item does not belong to this Purchase Order.");
+  const poSizes = await listAllRows(db,TABLES.sizes,[Query.equal("poId",poId)]);
+  poSizes.sort((a,b)=>a.sizePosition-b.sizePosition);
+  const labels = item.itemMode === "size" ? poSizes.map(x=>x.sizeLabel) : ["Overall"];
+  if (values.length !== labels.length) throw httpError(400, "Quantity fields do not match the saved item size structure. Reload the page and try again.");
+  const totalQty = values.reduce((a,b)=>a+b,0);
+  const existing = await listAllRows(db,TABLES.movements,[
+    Query.equal("poId",poId), Query.equal("itemId",itemId),
+    Query.equal("reportDate",toDateTime(date)), Query.equal("movementType",type)
+  ]);
+  if (existing.length) throw httpError(409, "A transaction of this type already exists for this item and date.");
+  let movement;
+  try {
+    movement = await db.createRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:ID.unique(),data:{
+      poId,itemId,reportDate:toDateTime(date),movementType:type,totalQty,
+      createdBy:user.id,updatedBy:user.id,updatedAt:new Date().toISOString()
+    }});
+    for (let i=0;i<labels.length;i++) {
+      await db.createRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:ID.unique(),data:{
+        movementId:movement.$id,sizeLabel:labels[i],quantity:values[i]
+      }});
+    }
+  } catch (err) {
+    if (movement?.$id) {
+      try {
+        const made = await listAllRows(db,TABLES.movementDetails,[Query.equal("movementId",movement.$id)]);
+        for (const row of made) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:row.$id});
+        await db.deleteRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:movement.$id});
+      } catch { /* preserve original failure; administrator can inspect incomplete rollback */ }
+    }
+    if (err.code===409) throw httpError(409,"Duplicate movement or size detail. Saving blocked.");
+    throw httpError(500,"Transaction could not be saved. Please reload and check Report History before retrying.");
+  }
+  return respond(res,201,{success:true,message:"Transaction saved to Appwrite Cloud.",movementId:movement.$id,totalQty});
+}
+
+/*
 ==================================================
 MAIN APPWRITE FUNCTION
 ==================================================
@@ -1333,6 +1445,9 @@ export default async ({
 
       });
     }
+
+    if (method === "GET" && path === "/movements") return await getMovements(req,res);
+    if (method === "POST" && path === "/movements") return await createMovement(req,res);
 
     /*
     ==========================================
