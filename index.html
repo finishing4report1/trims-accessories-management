@@ -2287,7 +2287,7 @@ function renderTransactions(){
     const type=prompt("Transaction type: Received or Delivered",m.type);if(type===null)return;
     const raw=prompt("Enter quantities in size order, separated by commas.\n"+(m.labels||[]).join(", "),m.values.join(","));if(raw===null)return;
     const values=raw.split(",").map(v=>Number(v.trim()));
-    try{await callBackend("PUT","/movements/"+encodeURIComponent(m.id),{date:dateToISO(date),type:type.trim(),values});await loadCloudMovements();}
+    try{await callBackend("PUT","/movements/"+encodeURIComponent(m.id),{date:dateToISO(date),type:type.trim(),labels:m.labels||[],values});await loadCloudMovements();}
     catch(err){alert("Update failed: "+err.message);}
   });
   document.querySelectorAll("[data-delete-move]").forEach(btn=>btn.onclick=()=>showDeleteWarning("Delete this Received/Delivered transaction and its size-wise quantity details permanently?",async()=>{
