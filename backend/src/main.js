@@ -41,7 +41,8 @@ const TABLES = {
   items: "po_items",
   history: "edit_history",
   movements: "item_movements",
-  movementDetails: "movement_details"
+  movementDetails: "movement_details",
+  recovery: "password_recovery_requests"
 };
 
 /*
@@ -1331,6 +1332,77 @@ async function createMovement(req, res) {
   return respond(res,201,{success:true,message:"Transaction saved to Appwrite Cloud.",movementId:movement.$id,totalQty});
 }
 
+
+/*
+==================================================
+ADMIN-APPROVED PASSWORD RECOVERY
+==================================================
+*/
+
+async function submitPasswordRecovery(req,res) {
+  const data=getBody(req);
+  const email=clean(data.email).toLowerCase();
+  if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length>320) {
+    throw httpError(400,"Enter a valid registered email address.");
+  }
+  const db=dbClient(req);
+  const existing=await listAllRows(db,TABLES.recovery);
+  const pending=existing.find(row=>normalize(row.email)===email && row.status==="pending");
+  if(pending) {
+    return respond(res,200,{success:true,message:"Your request is already waiting for Administrator approval."});
+  }
+  await db.createRow({
+    databaseId:DATABASE,
+    tableId:TABLES.recovery,
+    rowId:ID.unique(),
+    data:{email,status:"pending",requestedAt:new Date().toISOString()}
+  });
+  return respond(res,201,{success:true,message:"Password recovery request submitted. Wait for Administrator approval."});
+}
+
+async function listPasswordRecoveryRequests(req,res) {
+  await authenticate(req,["admin"]);
+  const db=dbClient(req);
+  const rows=await listAllRows(db,TABLES.recovery);
+  rows.sort((a,b)=>String(b.requestedAt||"").localeCompare(String(a.requestedAt||"")));
+  return respond(res,200,{success:true,requests:rows.map(row=>({
+    id:row.$id,email:row.email,status:row.status,
+    requestedAt:row.requestedAt,reviewedAt:row.reviewedAt||null,
+    reviewedBy:row.reviewedBy||null
+  }))});
+}
+
+async function approvePasswordRecovery(req,res,requestId) {
+  const admin=await authenticate(req,["admin"]);
+  const db=dbClient(req);
+  const row=await db.getRow({databaseId:DATABASE,tableId:TABLES.recovery,rowId:requestId});
+  if(row.status!=="pending") throw httpError(409,"This recovery request has already been reviewed.");
+  const redirectUrl=process.env.PASSWORD_RECOVERY_REDIRECT_URL;
+  if(!redirectUrl) throw httpError(500,"Set PASSWORD_RECOVERY_REDIRECT_URL in the backend function environment variables before approving requests.");
+  const client=new Client()
+    .setEndpoint(process.env.APPWRITE_ENDPOINT)
+    .setProject(process.env.APPWRITE_PROJECT_ID);
+  await new Account(client).createRecovery(row.email,redirectUrl);
+  const reviewedAt=new Date().toISOString();
+  await db.updateRow({
+    databaseId:DATABASE,tableId:TABLES.recovery,rowId:requestId,
+    data:{status:"approved",reviewedAt,reviewedBy:admin.id}
+  });
+  return respond(res,200,{success:true,message:"Appwrite password reset email sent to "+row.email+"."});
+}
+
+async function rejectPasswordRecovery(req,res,requestId) {
+  const admin=await authenticate(req,["admin"]);
+  const db=dbClient(req);
+  const row=await db.getRow({databaseId:DATABASE,tableId:TABLES.recovery,rowId:requestId});
+  if(row.status!=="pending") throw httpError(409,"This recovery request has already been reviewed.");
+  await db.updateRow({
+    databaseId:DATABASE,tableId:TABLES.recovery,rowId:requestId,
+    data:{status:"rejected",reviewedAt:new Date().toISOString(),reviewedBy:admin.id}
+  });
+  return respond(res,200,{success:true,message:"Recovery request rejected."});
+}
+
 /*
 ==================================================
 MAIN APPWRITE FUNCTION
@@ -1455,6 +1527,14 @@ export default async ({
 
       });
     }
+
+
+    if (method === "POST" && path === "/password-recovery-requests") return await submitPasswordRecovery(req,res);
+    if (method === "GET" && path === "/admin/password-recovery-requests") return await listPasswordRecoveryRequests(req,res);
+    const recoveryApproveMatch=path.match(/^\\/admin\\/password-recovery-requests\\/([^/]+)\\/approve$/);
+    if (method === "POST" && recoveryApproveMatch) return await approvePasswordRecovery(req,res,recoveryApproveMatch[1]);
+    const recoveryRejectMatch=path.match(/^\\/admin\\/password-recovery-requests\\/([^/]+)\\/reject$/);
+    if (method === "POST" && recoveryRejectMatch) return await rejectPasswordRecovery(req,res,recoveryRejectMatch[1]);
 
     if (method === "GET" && path === "/movements") return await getMovements(req,res);
     if (method === "POST" && path === "/movements") return await createMovement(req,res);
