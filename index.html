@@ -2088,6 +2088,7 @@ function renderMovementEditor(){
       ${activePo.sizes.map((s,i)=>`
         <td>
         <input data-mqty="${i}"
+          data-size-label="${esc(s)}"
           type="number"
           min="0"
           step="1">
@@ -2104,6 +2105,7 @@ function renderMovementEditor(){
       <div style="max-width:250px">
       <label>Item Quantity</label>
       <input data-mqty="0"
+        data-size-label="Overall"
         type="number"
         min="0"
         step="1">
@@ -2264,11 +2266,20 @@ function startEditMovement(movementId){
   renderMovementEditor();
   $("mDate").value=formatDate(m.date);
   $("mType").value=m.type;
-  const labels=item.mode==="size"?po.sizes:["Overall"];
-  const valuesByLabel=new Map((m.labels||[]).map((label,i)=>[label,m.values[i]??0]));
+  // Restore quantities by their actual size labels, not only by array position.
+  // This protects the edit form if Appwrite returns size rows in a different order.
+  const savedLabels=Array.isArray(m.labels)?m.labels:[];
+  const savedValues=Array.isArray(m.values)?m.values:[];
+  const valuesByLabel=new Map();
+  savedLabels.forEach((label,i)=>{
+    const key=String(label??"").trim().toLocaleLowerCase();
+    if(key)valuesByLabel.set(key,savedValues[i]??0);
+  });
   document.querySelectorAll("[data-mqty]").forEach((input,i)=>{
-    const label=labels[i];
-    input.value=valuesByLabel.has(label)?valuesByLabel.get(label):(m.values[i]??0);
+    const key=String(input.dataset.sizeLabel??"").trim().toLocaleLowerCase();
+    const hasLabel=valuesByLabel.has(key);
+    const value=hasLabel?valuesByLabel.get(key):(savedValues[i]??0);
+    input.value=value??0;
   });
   movementTotal();
   $("saveMovement").textContent="Update Transaction";
@@ -2313,8 +2324,11 @@ function renderTransactions(){
       ?p.sizes
       :["Overall"];
 
+    const displayLabels=Array.isArray(m.labels)&&m.labels.length
+      ?m.labels
+      :labels;
     const quantities=m.values.map((v,i)=>
-      esc(labels[i]||"")+": "+
+      esc(displayLabels[i]||"")+": "+
       Number(v).toLocaleString()
     ).join(" | ");
 
