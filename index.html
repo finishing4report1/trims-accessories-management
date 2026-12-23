@@ -1554,6 +1554,7 @@ async function loadCloudPurchaseOrders(){
       qty:p.sizes.map(s=>s.quantity),
 
       items:p.items.map(i=>({
+        id:i.id,
         name:i.name,
         mode:i.mode
       }))
