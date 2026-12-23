@@ -1100,7 +1100,6 @@ $("confirmDelete").onclick=async()=>{
 function beginEditPo(id){
   if(!canEdit())return;
   const p=store.pos.find(x=>x.id===id);if(!p)return;
-  if(store.moves.some(m=>m.poId===id)){alert("This Purchase Order has Received/Delivered history. Its size/item structure is locked to protect those records.");return;}
   editingPoId=id;
   $("poDate").value=formatDate(p.date);
   $("buyer").value=p.buyer;$("style").value=p.style;$("colour").value=p.colour;$("ponum").value=p.po;
