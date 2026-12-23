@@ -222,6 +222,20 @@ td input{min-width:78px;padding:8px}
   table{font-size:9px}
   th,td{padding:5px;white-space:normal}
 }
+
+.danger-modal{position:fixed;inset:0;z-index:9999;background:rgba(30,0,0,.72);display:grid;place-items:center;padding:18px}
+.danger-modal[hidden]{display:none}
+.danger-panel{width:min(480px,100%);background:#b5121b;color:#fff;border:2px solid #ffb4b8;border-radius:18px;padding:28px;text-align:center;box-shadow:0 24px 70px rgba(0,0,0,.4)}
+.danger-panel h2{color:#fff;font-size:22px;margin:12px 0}
+.danger-panel p{color:#fff;line-height:1.55}
+.danger-symbol{width:54px;height:54px;margin:auto;border:3px solid #fff;border-radius:50%;font-size:36px;font-weight:900;line-height:48px}
+.danger-actions{display:flex;gap:12px;margin-top:24px}
+.danger-actions button{flex:1;padding:13px;border:0;border-radius:9px;font-weight:800}
+.danger-confirm{background:#fff;color:#b5121b}
+.danger-cancel{background:#7b0b12;color:#fff;border:1px solid #fff!important}
+.action-group{display:flex;gap:6px;flex-wrap:wrap}
+.action-group .btn{padding:7px 10px;font-size:12px}
+
 </style>
 </head>
 
@@ -528,6 +542,7 @@ Refresh Cloud Records
 <th>PO Number</th>
 <th>Total Order Quantity</th>
 <th>Items</th>
+<th>Actions</th>
 </tr>
 </thead>
 <tbody id="savedPos">
@@ -691,6 +706,7 @@ Clear Filters
 <th>Item</th>
 <th>Size-wise Quantities</th>
 <th>Total</th>
+<th>Actions</th>
 </tr>
 </thead>
 <tbody id="txRows"></tbody>
@@ -793,6 +809,17 @@ Select a Purchase Order to display the report.
 
 </div>
 </div>
+</div>
+<div id="dangerModal" class="danger-modal" hidden>
+  <div class="danger-panel" role="dialog" aria-modal="true" aria-labelledby="dangerTitle">
+    <div class="danger-symbol">!</div>
+    <h2 id="dangerTitle">Confirm permanent deletion</h2>
+    <p id="dangerText">This action cannot be undone.</p>
+    <div class="danger-actions">
+      <button type="button" id="confirmDelete" class="danger-confirm">Delete permanently</button>
+      <button type="button" id="cancelDelete" class="danger-cancel">Cancel</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -1047,6 +1074,38 @@ function canEdit(){
   return currentRole==="admin" ||
          currentRole==="reporter";
 }
+
+let editingPoId=null;
+let pendingDelete=null;
+function showDeleteWarning(message,action){
+  if(currentRole!=="admin")return;
+  $("dangerText").textContent=message;
+  pendingDelete=action;
+  $("dangerModal").hidden=false;
+}
+$("cancelDelete").onclick=()=>{$("dangerModal").hidden=true;pendingDelete=null;};
+$("confirmDelete").onclick=async()=>{
+  if(!pendingDelete||currentRole!=="admin")return;
+  const action=pendingDelete;
+  $("confirmDelete").disabled=true;
+  try{await action();$("dangerModal").hidden=true;pendingDelete=null;}
+  catch(err){alert("Action failed: "+err.message);}
+  finally{$("confirmDelete").disabled=false;}
+};
+function beginEditPo(id){
+  if(!canEdit())return;
+  const p=store.pos.find(x=>x.id===id);if(!p)return;
+  if(store.moves.some(m=>m.poId===id)){alert("This Purchase Order has Received/Delivered history. Its size/item structure is locked to protect those records.");return;}
+  editingPoId=id;
+  $("poDate").value=formatDate(p.date);
+  $("buyer").value=p.buyer;$("style").value=p.style;$("colour").value=p.colour;$("ponum").value=p.po;
+  sizeEls().forEach((e,i)=>{e.value=p.sizes[i]?.size||"";});
+  qtyEls().forEach((e,i)=>{e.value=p.sizes[i]?.quantity??"";});
+  items=p.items.map(i=>({name:i.name,mode:i.mode}));renderItems();totalPo();updatePoLock();
+  $("savePo").textContent="Update Purchase Order";
+  page("po");window.scrollTo({top:0,behavior:"smooth"});
+}
+
 
 function applyRolePermissions(){
   const editable=[
@@ -1640,7 +1699,7 @@ $("reloadPo").onclick=async()=>{
 $("savePo").onclick=async()=>{
   if(!canEdit() || !cloudReady || savingPo)return;
 
-  if(findPo()){
+  if(findPo() && findPo().id!==editingPoId){
     updatePoLock();
     return;
   }
@@ -1756,10 +1815,12 @@ $("savePo").onclick=async()=>{
 
   try{
     const result=await callBackend(
-      "POST",
-      "/purchase-orders",
+      editingPoId?"PUT":"POST",
+      editingPoId?"/purchase-orders/"+encodeURIComponent(editingPoId):"/purchase-orders",
       payload
     );
+    editingPoId=null;
+    $("savePo").textContent="Save Purchase Order";
 
     const loaded=await loadCloudPurchaseOrders();
 
@@ -1800,6 +1861,8 @@ $("savePo").onclick=async()=>{
 
 $("newPo").onclick=()=>{
   if(!canEdit())return;
+  editingPoId=null;
+  $("savePo").textContent="Save Purchase Order";
 
   $("poDate").value=today();
 
@@ -1843,10 +1906,19 @@ function refreshSaved(){
           <td>${esc(p.po)}</td>
           <td>${total.toLocaleString()}</td>
           <td>${p.items.length}</td>
+          <td><div class="action-group">
+            ${canEdit()?'<button class="btn light" data-edit-po="'+esc(p.id)+'" type="button">Edit</button>':''}
+            ${currentRole==="admin"?'<button class="btn danger" data-delete-po="'+esc(p.id)+'" type="button">Delete</button>':''}
+          </div></td>
         </tr>
       `;
     }).join("") ||
-    '<tr><td colspan="7">No cloud records loaded.</td></tr>';
+    '<tr><td colspan="8">No cloud records loaded.</td></tr>';
+  document.querySelectorAll("[data-edit-po]").forEach(btn=>btn.onclick=()=>beginEditPo(btn.dataset.editPo));
+  document.querySelectorAll("[data-delete-po]").forEach(btn=>btn.onclick=()=>showDeleteWarning("Delete this Purchase Order and every linked item, size and Received/Delivered transaction? This is permanent.",async()=>{
+    await callBackend("DELETE","/purchase-orders/"+encodeURIComponent(btn.dataset.deletePo));
+    await loadCloudPurchaseOrders();await loadCloudMovements();
+  }));
 }
 
 /* ============================================
@@ -2194,10 +2266,26 @@ function renderTransactions(){
       <td>${esc(m.item)}</td>
       <td>${quantities}</td>
       <td>${total.toLocaleString()}</td>
+      <td><div class="action-group">
+        ${canEdit()?'<button class="btn light" data-edit-move="'+esc(m.id)+'" type="button">Edit</button>':''}
+        ${currentRole==="admin"?'<button class="btn danger" data-delete-move="'+esc(m.id)+'" type="button">Delete</button>':''}
+      </div></td>
       </tr>
     `;
   }).join("") ||
-  '<tr><td colspan="9">No matching cloud records.</td></tr>';
+  '<tr><td colspan="10">No matching cloud records.</td></tr>';
+  document.querySelectorAll("[data-edit-move]").forEach(btn=>btn.onclick=async()=>{
+    const m=store.moves.find(x=>x.id===btn.dataset.editMove);if(!m||!canEdit())return;
+    const date=prompt("Reporting date (DD/MM/YYYY):",formatDate(m.date));if(date===null)return;
+    const type=prompt("Transaction type: Received or Delivered",m.type);if(type===null)return;
+    const raw=prompt("Enter quantities in size order, separated by commas.\n"+(m.labels||[]).join(", "),m.values.join(","));if(raw===null)return;
+    const values=raw.split(",").map(v=>Number(v.trim()));
+    try{await callBackend("PUT","/movements/"+encodeURIComponent(m.id),{date:dateToISO(date),type:type.trim(),values});await loadCloudMovements();}
+    catch(err){alert("Update failed: "+err.message);}
+  });
+  document.querySelectorAll("[data-delete-move]").forEach(btn=>btn.onclick=()=>showDeleteWarning("Delete this Received/Delivered transaction and its size-wise quantity details permanently?",async()=>{
+    await callBackend("DELETE","/movements/"+encodeURIComponent(btn.dataset.deleteMove));await loadCloudMovements();
+  }));
 }
 
 ["txDate","txSearch","txType"]
