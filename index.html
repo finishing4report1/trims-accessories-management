@@ -1599,21 +1599,26 @@ function findPo(){
 }
 
 function updatePoLock(showDuplicateMessage=false){
-  const duplicate=Boolean(findPo());
+  const duplicate=findPo();
+  // When editing, the matching saved PO is the record being updated,
+  // not a duplicate. Only another PO with the same key blocks saving.
+  const isOtherDuplicate=Boolean(
+    duplicate && duplicate.id!==editingPoId
+  );
 
   $("savePo").disabled=
     !canEdit() ||
     !cloudReady ||
     savingPo ||
-    duplicate;
+    isOtherDuplicate;
 
-  if(showDuplicateMessage && duplicate){
+  if(showDuplicateMessage && isOtherDuplicate){
     showMessage(
       "poMsg",
       "Duplicate Purchase Order. Saving blocked.",
       true
     );
-  } else if(showDuplicateMessage && !duplicate){
+  } else if(showDuplicateMessage && !isOtherDuplicate){
     showMessage("poMsg","");
   }
 }
