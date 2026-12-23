@@ -1392,7 +1392,7 @@ if (
     addItemMatch[1]
   );
 }
-    const poDeleteMatch=path.match(/^\\/purchase-orders\\/([^/]+)$/);
+    const poDeleteMatch=path.match(/^\/purchase-orders\/([^/]+)$/);
     if(method==="DELETE" && poDeleteMatch) return await deletePurchaseOrder(req,res,poDeleteMatch[1]);
 
     if (
