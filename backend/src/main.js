@@ -686,7 +686,7 @@ async function getPurchaseOrders(req, res) {
         position: s.sizePosition
       })),
 
-      items: related.items.map(i => ({
+      items: related.items.filter(i=>i.isActive!==false).map(i => ({
         id: i.$id,
         name: i.itemName,
         mode: i.itemMode
@@ -946,20 +946,49 @@ async function updatePurchaseOrder(req,res,orderId,errorLog) {
   if(await checkDuplicate(db,data,orderId)) throw httpError(409,"Another Purchase Order already uses this Buyer + Style + Colour + PO.");
   const related=await getOrderRows(db,orderId);
   const movements=await listAllRows(db,TABLES.movements,[Query.equal("poId",orderId)]);
-  if(movements.length) throw httpError(409,"This Purchase Order has Received/Delivered history. Its size and item structure cannot be changed safely. Edit the transaction history first.");
-  const before={order:{buyer:existing.buyer,style:existing.style,colour:existing.colour,po:existing.po,orderDate:existing.orderDate,orderTotal:existing.orderTotal},sizes:related.sizes.map(x=>({size:x.sizeLabel,quantity:x.sizeOrder,position:x.sizePosition})),items:related.items.map(x=>({name:x.itemName,mode:x.itemMode}))};
-  // Child records are only replaced when no movements depend on them.
-  for(const row of related.sizes) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.sizes,rowId:row.$id});
-  for(const row of related.items) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id});
+  const before={order:{buyer:existing.buyer,style:existing.style,colour:existing.colour,po:existing.po,orderDate:existing.orderDate,orderTotal:existing.orderTotal},sizes:related.sizes.map(x=>({size:x.sizeLabel,quantity:x.sizeOrder,position:x.sizePosition})),items:related.items.filter(x=>x.isActive!==false).map(x=>({name:x.itemName,mode:x.itemMode}))};
   const created=[];
   try {
+    // Size labels in movement_details are historical snapshots. Replacing PO sizes
+    // therefore does not rewrite or discard quantities already reported.
+    for(const row of related.sizes) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.sizes,rowId:row.$id});
     await createSizeRows(db,orderId,data.sizes,created);
-    await createItemRows(db,orderId,data.items,created);
+
+    // Keep item rows referenced by old movements unchanged. Archive the old active
+    // structure and create the new structure so historic item names remain stable.
+    const usedItemIds=new Set(movements.map(m=>m.itemId));
+    const oldActive=related.items.filter(x=>x.isActive!==false);
+    const reusable=[];
+    const matchedIndexes=new Set();
+    for(const row of oldActive){
+      const match=data.items.findIndex((i,index)=>!matchedIndexes.has(index)&&normalize(i.name)===normalize(row.itemName)&&i.mode===row.itemMode);
+      if(match>=0){
+        reusable.push({row,index:match});
+        matchedIndexes.add(match);
+      }else if(usedItemIds.has(row.$id)){
+        await db.updateRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id,data:{isActive:false}});
+      }else{
+        await db.deleteRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id});
+      }
+    }
+    // Add all requested current items not matched to an existing stable item ID.
+    const requestedItems=Array.isArray(data.items)?data.items:[];
+    for(let itemIndex=0;itemIndex<requestedItems.length;itemIndex++){
+      const item=requestedItems[itemIndex];
+      if(!matchedIndexes.has(itemIndex)){
+        const row=await db.createRow({databaseId:DATABASE,tableId:TABLES.items,rowId:ID.unique(),data:{poId:orderId,itemName:item.name,itemMode:item.mode,isActive:true}});
+        created.push({tableId:TABLES.items,rowId:row.$id});
+      }
+    }
+    // Keep legacy rows visible as current only if they match the submitted structure.
+    for(const {row} of reusable){
+      if(row.isActive===false) await db.updateRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id,data:{isActive:true}});
+    }
     await db.updateRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId,data:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total,updatedAt:new Date().toISOString()}});
-    await saveEditHistory(db,"purchase_orders",orderId,user.id,before,{order:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total},sizes:data.sizes,items:data.items});
+    await saveEditHistory(db,"purchase_orders",orderId,user.id,before,{order:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total},sizes:data.sizes,items:requestedItems});
   } catch(err) {
     await rollbackCreated(db,created,errorLog);
-    throw httpError(500,"Purchase Order update could not be completed. Refresh the records and contact the administrator if any details appear incomplete.");
+    throw httpError(500,"Purchase Order update could not be completed. Refresh cloud records and contact the administrator if any details appear incomplete.");
   }
   return respond(res,200,{success:true,message:"Purchase Order updated successfully.",purchaseOrderId:orderId});
 }
@@ -1068,7 +1097,8 @@ async function addItemToPurchaseOrder(req, res, orderId) {
       data: {
         poId: orderId,
         itemName,
-        itemMode
+        itemMode,
+        isActive: true
       }
     });
 
@@ -1135,12 +1165,12 @@ async function getMovements(req, res) {
     const labels = item?.itemMode === "size" ? poSizes.map(x=>x.sizeLabel) : ["Overall"];
     return {
       id: m.$id, poId: m.poId, itemId: m.itemId,
-      item: item?.itemName || "Unknown item",
+      item: m.itemNameSnapshot || item?.itemName || "Unknown item",
       date: m.reportDate?.slice(0,10) || "",
       type: m.movementType,
       totalQty: m.totalQty,
       values: labels.map(label => bySize.get(label) || 0),
-      labels,
+      labels: detailRows.map(d=>d.sizeLabel),
       buyer: po?.buyer || "", style: po?.style || "",
       colour: po?.colour || "", po: po?.po || ""
     };
@@ -1235,7 +1265,7 @@ async function createMovement(req, res) {
   let movement;
   try {
     movement = await db.createRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:ID.unique(),data:{
-      poId,itemId,reportDate:toDateTime(date),movementType:type,totalQty,
+      poId,itemId,itemNameSnapshot:item.itemName,itemModeSnapshot:item.itemMode,reportDate:toDateTime(date),movementType:type,totalQty,
       createdBy:user.id,updatedBy:user.id,updatedAt:new Date().toISOString()
     }});
     for (let i=0;i<labels.length;i++) {
