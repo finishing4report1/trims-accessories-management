@@ -355,8 +355,6 @@ td input{min-width:78px;padding:8px}
 .item-section-table.item-color-4 tr.subtotal td{background:#e5f5f4}
 .item-section-table .balance-row td{background:#fff000!important;font-weight:800}
 .item-section-table .order-received-percent td{background:#f7d7d7!important;font-weight:800}
-.item-movement-table .summary-label{text-align:center;font-weight:800}
-#pdfPrintReport .item-movement-table .summary-label{white-space:nowrap!important}
 </style>
 </head>
 
@@ -2984,7 +2982,7 @@ function renderHistory(){
 
     const reportRow=(label,values,extraClass="")=>`
       <tr class="subtotal ${extraClass}">
-        <td colspan="2" class="summary-label">${label}</td>${cells(values)}<td>${total(values).toLocaleString()}</td>
+        <td></td><td>${label}</td>${cells(values)}<td>${total(values).toLocaleString()}</td>
       </tr>
     `;
 
@@ -2996,7 +2994,7 @@ function renderHistory(){
     const percentageValues=order.map((qty,index)=>qty>0?(received[index]/qty*100).toFixed(1)+"%":"—");
     const orderTotal=total(order);
     percentageValues.push(orderTotal>0?(total(received)/orderTotal*100).toFixed(1)+"%":"—");
-    output+=`<tr class="order-received-percent"><td colspan="2" class="summary-label">ORDER VS. RECEIVED (%)</td>
+    output+=`<tr class="order-received-percent"><td></td><td>ORDER VS. RECEIVED (%)</td>
       ${percentageValues.map(value=>`<td>${value}</td>`).join("")}</tr>`;
 
     output+=movementRows(deliveredMoves,delivered);
