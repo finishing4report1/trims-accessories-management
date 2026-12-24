@@ -627,19 +627,22 @@ Enter Purchase Order details and size-wise quantities.
 <input id="poDate" type="date" autocomplete="off">
 </div>
 
-<div>
+<div class="po-suggest-wrap">
 <label for="buyer">Buyer</label>
-<input id="buyer" list="buyers">
+<input id="buyer" type="text" list="buyers" placeholder="Select or type a new buyer" autocomplete="off" aria-autocomplete="list" aria-controls="buyerPoSuggestions" aria-expanded="false">
+<div class="po-suggestions" id="buyerPoSuggestions" role="listbox" hidden></div>
 </div>
 
-<div>
+<div class="po-suggest-wrap">
 <label for="style">Style</label>
-<input id="style" list="styles">
+<input id="style" type="text" list="styles" placeholder="Select or type a new style" autocomplete="off" aria-autocomplete="list" aria-controls="stylePoSuggestions" aria-expanded="false">
+<div class="po-suggestions" id="stylePoSuggestions" role="listbox" hidden></div>
 </div>
 
-<div>
+<div class="po-suggest-wrap">
 <label for="colour">Colour</label>
-<input id="colour" list="colours">
+<input id="colour" type="text" list="colours" placeholder="Select or type a new colour" autocomplete="off" aria-autocomplete="list" aria-controls="colourPoSuggestions" aria-expanded="false">
+<div class="po-suggestions" id="colourPoSuggestions" role="listbox" hidden></div>
 </div>
 
 <div>
@@ -2041,6 +2044,60 @@ $("addItem").onclick=()=>{
    SUGGESTIONS
 ============================================ */
 
+function setupPoMobileSuggestions(){
+  const configs=[
+    {input:"buyer",list:"buyerPoSuggestions",field:"buyer"},
+    {input:"style",list:"stylePoSuggestions",field:"style"},
+    {input:"colour",list:"colourPoSuggestions",field:"colour"}
+  ];
+  const closeAll=()=>{
+    configs.forEach(({input,list})=>{
+      const field=$(input),menu=$(list);
+      if(field&&menu){
+        menu.hidden=true;
+        field.setAttribute("aria-expanded","false");
+      }
+    });
+  };
+  configs.forEach(({input,list,field})=>{
+    const fieldInput=$(input),menu=$(list);
+    if(!fieldInput||!menu)return;
+    const render=()=>{
+      const query=norm(fieldInput.value);
+      const values=[...new Set(store.pos.map(p=>(p[field]||"").trim()).filter(Boolean))]
+        .filter(value=>!query||norm(value).includes(query))
+        .sort((a,b)=>a.localeCompare(b))
+        .slice(0,20);
+      menu.innerHTML=values.length
+        ?values.map(value=>'<button class="po-suggestion" type="button" role="option" data-po-value="'+esc(value)+'"><strong>'+esc(value)+'</strong><small>Saved '+field+'</small></button>').join("")
+        :'<div class="po-suggestion-empty">No saved '+field+' matches. You can keep typing a new value.</div>';
+      menu.hidden=false;
+      fieldInput.setAttribute("aria-expanded","true");
+    };
+    fieldInput.addEventListener("focus",render);
+    fieldInput.addEventListener("input",render);
+    menu.addEventListener("pointerdown",event=>{
+      const option=event.target.closest("[data-po-value]");
+      if(!option)return;
+      event.preventDefault();
+      fieldInput.value=option.dataset.poValue;
+      menu.hidden=true;
+      fieldInput.setAttribute("aria-expanded","false");
+      fieldInput.dispatchEvent(new Event("change",{bubbles:true}));
+      updatePoLock();
+    });
+    fieldInput.addEventListener("keydown",event=>{
+      if(event.key==="Escape"){
+        menu.hidden=true;
+        fieldInput.setAttribute("aria-expanded","false");
+      }
+    });
+  });
+  document.addEventListener("pointerdown",event=>{
+    if(!event.target.closest("#po .po-suggest-wrap"))closeAll();
+  });
+}
+
 function suggestions(){
   const fields=[
     ["buyers","buyer"],
@@ -3304,6 +3361,7 @@ async function initializeApp(){
   }
 }
 
+setupPoMobileSuggestions();
 initializeApp();
 
 </script>
