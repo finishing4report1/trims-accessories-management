@@ -275,6 +275,34 @@ td input{min-width:78px;padding:8px}
   #reportBody .item-section-table.item-color-0 tr.subtotal td,#reportBody .item-section-table.item-color-1 tr.subtotal td,#reportBody .item-section-table.item-color-2 tr.subtotal td,#reportBody .item-section-table.item-color-3 tr.subtotal td,#reportBody .item-section-table.item-color-4 tr.subtotal td{background:var(--item-total)!important}
   #reportBody .item-section-table.item-color-0 tbody tr:first-child td,#reportBody .item-section-table.item-color-1 tbody tr:first-child td,#reportBody .item-section-table.item-color-2 tbody tr:first-child td,#reportBody .item-section-table.item-color-3 tbody tr:first-child td,#reportBody .item-section-table.item-color-4 tbody tr:first-child td{background:var(--item-row)!important}
   #reportBody .note{background:#f3f6fb!important;border:1px solid #d4deeb!important}
+  #reportBody{display:none!important}
+  #pdfPrintReport{display:block!important;width:100%!important;max-width:100%!important}
+  #pdfPrintReport .reportTitle{background:#d8d8d8!important;color:#172f4d!important;border:1px solid #777!important;padding:5px 7px!important;margin:0 0 5px!important;text-align:center!important;break-inside:avoid}
+  #pdfPrintReport .reportTitle h2{font-size:16pt!important;margin:0 0 3px!important}
+  #pdfPrintReport .reportTitle>p{display:none!important}
+  #pdfPrintReport .tablewrap{width:100%!important;overflow:visible!important;margin:0 0 5px!important}
+  #pdfPrintReport table{width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:8pt!important;break-inside:avoid}
+  #pdfPrintReport th,#pdfPrintReport td{padding:3px 2px!important;border:1px solid #b9c5d2!important;white-space:normal!important;overflow-wrap:anywhere!important;text-align:center!important;vertical-align:middle!important}
+  #pdfPrintReport th:first-child,#pdfPrintReport td:first-child{width:9%!important}
+  #pdfPrintReport th:nth-child(2),#pdfPrintReport td:nth-child(2){width:10%!important}
+  #pdfPrintReport th:nth-child(3),#pdfPrintReport td:nth-child(3){width:27%!important}
+  #pdfPrintReport th{background:#e8edf4!important;color:#243b57!important;font-weight:800!important}
+  #pdfPrintReport .pdf-item-name{font-weight:800!important;font-size:8pt!important;min-width:0!important}
+  #pdfPrintReport .order-received-percent td{background:#f7d7d7!important;color:#222!important;font-weight:800!important}
+  #pdfPrintReport tr.subtotal td{font-weight:800!important}
+  #pdfPrintReport .pdf-item-section.item-color-0 th,#pdfPrintReport .pdf-item-section.item-color-0 .pdf-item-name{background:#e2f0dc!important}
+  #pdfPrintReport .pdf-item-section.item-color-1 th,#pdfPrintReport .pdf-item-section.item-color-1 .pdf-item-name{background:#fff0c5!important}
+  #pdfPrintReport .pdf-item-section.item-color-2 th,#pdfPrintReport .pdf-item-section.item-color-2 .pdf-item-name{background:#dce7f8!important}
+  #pdfPrintReport .pdf-item-section.item-color-3 th,#pdfPrintReport .pdf-item-section.item-color-3 .pdf-item-name{background:#eadff3!important}
+  #pdfPrintReport .pdf-item-section.item-color-4 th,#pdfPrintReport .pdf-item-section.item-color-4 .pdf-item-name{background:#d8eeee!important}
+  #pdfPrintReport .pdf-item-section.item-color-0 tr.subtotal td{background:#eaf5e7!important}
+  #pdfPrintReport .pdf-item-section.item-color-1 tr.subtotal td{background:#fff3d4!important}
+  #pdfPrintReport .pdf-item-section.item-color-2 tr.subtotal td{background:#e9f0fc!important}
+  #pdfPrintReport .pdf-item-section.item-color-3 tr.subtotal td{background:#f2eafa!important}
+  #pdfPrintReport .pdf-item-section.item-color-4 tr.subtotal td{background:#e5f5f4!important}
+  #pdfPrintReport .pdf-item-section tr td:nth-child(3){font-weight:600!important}
+  #pdfPrintReport p.muted{font-size:7.5pt!important;color:#66758a!important;margin:4px 0!important}
+  #pdfPrintReport .note{background:#f3f6fb!important;border:1px solid #d4deeb!important}
 }
 
 .danger-modal{position:fixed;inset:0;z-index:9999;background:rgba(30,0,0,.72);display:grid;place-items:center;padding:18px}
@@ -3023,12 +3051,95 @@ function renderHistory(){
    PDF
 ============================================ */
 
+function preparePdfItemMovementLayout(){
+  const source=document.getElementById("reportBody");
+  const printArea=document.getElementById("printArea");
+  if(!source || !printArea) return;
+
+  const old=document.getElementById("pdfPrintReport");
+  if(old) old.remove();
+
+  const clone=source.cloneNode(true);
+  clone.id="pdfPrintReport";
+  clone.removeAttribute("style");
+
+  clone.querySelectorAll("h2.item-section-title").forEach(heading=>{
+    const wrapper=heading.nextElementSibling;
+    const table=wrapper?.querySelector("table");
+    if(!table) return;
+
+    const itemName=heading.textContent.replace(/^\\s*Item:\\s*/i,"").trim();
+    const colorClass=[...wrapper.classList].find(c=>/^item-color-\\d+$/.test(c));
+    wrapper.classList.add("pdf-item-section");
+    if(colorClass) wrapper.classList.add(colorClass);
+
+    const headRow=table.querySelector("thead tr");
+    if(headRow){
+      const itemHead=document.createElement("th");
+      itemHead.textContent="Item";
+      headRow.insertBefore(itemHead,headRow.firstElementChild);
+    }
+
+    const body=table.querySelector("tbody");
+    if(body){
+      const rows=[...body.rows];
+      const orderRow=rows.find(row=>/Order Quantity/i.test(row.cells[1]?.textContent||""));
+      const receivedRow=rows.find(row=>/^Total Received$/i.test(row.cells[1]?.textContent.trim()||""));
+      const balanceRow=rows.find(row=>/Balance for Receive/i.test(row.cells[1]?.textContent||""));
+
+      if(orderRow && receivedRow && balanceRow){
+        const orderValues=[...orderRow.cells].slice(2,-1).map(cell=>Number(cell.textContent.replace(/,/g,""))||0);
+        const receivedValues=[...receivedRow.cells].slice(2,-1).map(cell=>Number(cell.textContent.replace(/,/g,""))||0);
+        const percentages=orderValues.map((qty,index)=>qty>0?((receivedValues[index]||0)/qty*100).toFixed(1)+"%":"—");
+        const orderTotal=Number(orderRow.cells[orderRow.cells.length-1]?.textContent.replace(/,/g,""))||0;
+        const receivedTotal=Number(receivedRow.cells[receivedRow.cells.length-1]?.textContent.replace(/,/g,""))||0;
+        percentages.push(orderTotal>0?(receivedTotal/orderTotal*100).toFixed(1)+"%":"—");
+
+        const percentRow=document.createElement("tr");
+        percentRow.className="order-received-percent";
+        const dateCell=document.createElement("td");
+        dateCell.textContent="";
+        const labelCell=document.createElement("td");
+        labelCell.textContent="ORDER VS. RECEIVED (%)";
+        percentRow.append(dateCell,labelCell);
+        percentages.forEach(value=>{
+          const cell=document.createElement("td");
+          cell.textContent=value;
+          percentRow.appendChild(cell);
+        });
+        balanceRow.after(percentRow);
+      }
+
+      const allRows=[...body.rows];
+      if(allRows.length){
+        const itemCell=document.createElement("td");
+        itemCell.className="pdf-item-name";
+        itemCell.textContent=itemName;
+        itemCell.rowSpan=allRows.length;
+        allRows[0].insertBefore(itemCell,allRows[0].firstElementChild);
+      }
+    }
+    heading.remove();
+  });
+
+  printArea.appendChild(clone);
+}
+
+function cleanupPdfItemMovementLayout(){
+  const clone=document.getElementById("pdfPrintReport");
+  if(clone) clone.remove();
+}
+
+window.addEventListener("beforeprint",preparePdfItemMovementLayout);
+window.addEventListener("afterprint",cleanupPdfItemMovementLayout);
+
 function printCalculatedReport(){
   if(!selectedHistory){
     alert("Select a Purchase Order first.");
     return;
   }
 
+  preparePdfItemMovementLayout();
   window.print();
 }
 
