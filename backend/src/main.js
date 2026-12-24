@@ -930,11 +930,10 @@ async function saveEditHistory(
       editedAt:
         new Date().toISOString(),
 
+      // The Appwrite edit_history table has a column limit.
+      // Keep both snapshots together in the existing beforeJson field.
       beforeJson:
-        JSON.stringify(before),
-
-      afterJson:
-        JSON.stringify(after)
+        JSON.stringify({ before, after })
 
     }
 
