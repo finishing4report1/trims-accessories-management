@@ -994,19 +994,22 @@ its item-wise quantity report.
 <input id="hDate" type="date" autocomplete="off">
 </div>
 
-<div>
+<div class="po-suggest-wrap">
 <label for="hBuyer">Buyer</label>
-<input id="hBuyer" list="buyers">
+<input id="hBuyer" list="buyers" autocomplete="off" aria-autocomplete="list" aria-controls="hBuyerSuggestions" aria-expanded="false">
+<div id="hBuyerSuggestions" class="po-suggestions" role="listbox" hidden></div>
 </div>
 
-<div>
+<div class="po-suggest-wrap">
 <label for="hStyle">Style</label>
-<input id="hStyle" list="styles">
+<input id="hStyle" list="styles" autocomplete="off" aria-autocomplete="list" aria-controls="hStyleSuggestions" aria-expanded="false">
+<div id="hStyleSuggestions" class="po-suggestions" role="listbox" hidden></div>
 </div>
 
-<div>
+<div class="po-suggest-wrap">
 <label for="hColour">Colour</label>
-<input id="hColour" list="colours">
+<input id="hColour" list="colours" autocomplete="off" aria-autocomplete="list" aria-controls="hColourSuggestions" aria-expanded="false">
+<div id="hColourSuggestions" class="po-suggestions" role="listbox" hidden></div>
 </div>
 
 <div class="po-suggest-wrap">
@@ -2950,6 +2953,54 @@ $("txClear").onclick=()=>{
    CALCULATED QUANTITY SEARCH
 ============================================ */
 
+function setupCalculatedFilterSuggestions(){
+  const configs=[
+    {input:"hBuyer",list:"hBuyerSuggestions",field:"buyer"},
+    {input:"hStyle",list:"hStyleSuggestions",field:"style"},
+    {input:"hColour",list:"hColourSuggestions",field:"colour"}
+  ];
+  const closeAll=()=>configs.forEach(({input,list})=>{
+    const field=$(input),menu=$(list);
+    if(field&&menu){menu.hidden=true;field.setAttribute("aria-expanded","false");}
+  });
+  configs.forEach(({input,list,field})=>{
+    const fieldInput=$(input),menu=$(list);
+    if(!fieldInput||!menu)return;
+    const render=()=>{
+      const query=norm(fieldInput.value);
+      const values=[...new Set(store.pos.map(p=>(p[field]||"").trim()).filter(Boolean))]
+        .filter(value=>!query||norm(value).includes(query))
+        .sort((a,b)=>a.localeCompare(b))
+        .slice(0,20);
+      menu.innerHTML=values.length
+        ?values.map(value=>'<button class="po-suggestion" type="button" role="option" data-calc-filter-value="'+esc(value)+'"><strong>'+esc(value)+'</strong></button>').join("")
+        :'<div class="po-suggestion-empty">No saved '+field+' matches. You can keep typing.</div>';
+      menu.hidden=false;
+      fieldInput.setAttribute("aria-expanded","true");
+    };
+    fieldInput.addEventListener("focus",render);
+    fieldInput.addEventListener("input",render);
+    menu.addEventListener("pointerdown",event=>{
+      const option=event.target.closest("[data-calc-filter-value]");
+      if(!option)return;
+      event.preventDefault();
+      fieldInput.value=option.dataset.calcFilterValue;
+      menu.hidden=true;
+      fieldInput.setAttribute("aria-expanded","false");
+      fieldInput.dispatchEvent(new Event("change",{bubbles:true}));
+    });
+    fieldInput.addEventListener("keydown",event=>{
+      if(event.key==="Escape"){menu.hidden=true;fieldInput.setAttribute("aria-expanded","false");}
+    });
+  });
+  document.addEventListener("pointerdown",event=>{
+    if(!event.target.closest("#calc .po-suggest-wrap"))closeAll();
+  });
+  return closeAll;
+}
+
+const closeCalculatedFilterSuggestions=setupCalculatedFilterSuggestions();
+
 function searchHistory(){
   const filters={
     date:dateFilterValue("hDate"),
@@ -3070,6 +3121,7 @@ hPoInput.addEventListener("keydown",event=>{
 
 $("searchHistory").onclick=()=>{
   hideHistoryPoSuggestions();
+  closeCalculatedFilterSuggestions();
   searchHistory();
 };
 $("hDate").addEventListener("change",()=>{
@@ -3088,6 +3140,7 @@ $("resetHistory").onclick=()=>{
   ].forEach(id=>$(id).value="");
 
   hideHistoryPoSuggestions();
+  closeCalculatedFilterSuggestions();
   searchHistory();
 };
 
