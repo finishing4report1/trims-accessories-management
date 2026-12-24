@@ -416,6 +416,25 @@ function validatePurchaseOrder(data) {
     );
   }
 
+  let inciemData=null;
+  if(data.inciemData && data.inciemData.enabled===true){
+    const rawInc=data.inciemData;
+    if(!Array.isArray(rawInc.sizes)||rawInc.sizes.length<1||rawInc.sizes.length>12||!Array.isArray(rawInc.items)||rawInc.items.length<3||rawInc.items.length>6){
+      throw httpError(400,"INCIEM mode requires 1-12 sizes and 3-6 INCIEM rows.");
+    }
+    const incSizes=rawInc.sizes.map(clean);
+    if(incSizes.some(s=>!s||s.length>60)||new Set(incSizes.map(normalize)).size!==incSizes.length) throw httpError(400,"INCIEM size names are missing, too long or duplicated.");
+    const names=rawInc.items.map(row=>clean(row.name));
+    if(names.some(n=>!n||n.length>100)||new Set(names.map(normalize)).size!==names.length) throw httpError(400,"INCIEM names/codes are missing, too long or duplicated.");
+    const incItems=rawInc.items.map((row,index)=>{
+      if(!Array.isArray(row.quantities)||row.quantities.length!==incSizes.length||row.quantities.some(v=>!validQuantity(v))) throw httpError(400,"Invalid INCIEM quantities in row "+(index+1)+".");
+      return {name:names[index],quantities:row.quantities};
+    });
+    const aggregate=incSizes.map((size,index)=>({size,quantity:incItems.reduce((sum,row)=>sum+row.quantities[index],0),position:index+1}));
+    sizes.splice(0,sizes.length,...aggregate);
+    inciemData={enabled:true,sizes:incSizes,items:incItems};
+  }
+
   const total = sizes.reduce(
     (sum, row) => sum + row.quantity,
     0
@@ -490,6 +509,7 @@ function validatePurchaseOrder(data) {
     date,
     sizes,
     items,
+    inciemData,
     total
   };
 }
@@ -679,6 +699,7 @@ async function getPurchaseOrders(req, res) {
       po: order.po,
 
       total: order.orderTotal,
+      inciemData: (()=>{try{return order.inciemData?JSON.parse(order.inciemData):null;}catch{return null;}})(),
 
       createdBy: order.createdBy,
 
@@ -769,6 +790,7 @@ async function createPurchaseOrder(
           toDateTime(data.date),
 
         orderTotal: data.total,
+        inciemData: data.inciemData ? JSON.stringify(data.inciemData) : "",
 
         createdBy: user.id,
 
@@ -949,7 +971,7 @@ async function updatePurchaseOrder(req,res,orderId,errorLog) {
   if(await checkDuplicate(db,data,orderId)) throw httpError(409,"Another Purchase Order already uses this Buyer + Style + Colour + PO.");
   const related=await getOrderRows(db,orderId);
   const movements=await listAllRows(db,TABLES.movements,[Query.equal("poId",orderId)]);
-  const before={order:{buyer:existing.buyer,style:existing.style,colour:existing.colour,po:existing.po,orderDate:existing.orderDate,orderTotal:existing.orderTotal},sizes:related.sizes.map(x=>({size:x.sizeLabel,quantity:x.sizeOrder,position:x.sizePosition})),items:related.items.filter(x=>x.isActive!==false).map(x=>({name:x.itemName,mode:x.itemMode}))};
+  const before={order:{buyer:existing.buyer,style:existing.style,colour:existing.colour,po:existing.po,orderDate:existing.orderDate,orderTotal:existing.orderTotal},sizes:related.sizes.map(x=>({size:x.sizeLabel,quantity:x.sizeOrder,position:x.sizePosition})),items:related.items.filter(x=>x.isActive!==false).map(x=>({name:x.itemName,mode:x.itemMode})),inciemData:existing.inciemData||null};
   const created=[];
   try {
     // Reconcile size rows in place. Reusing matching rows avoids unique-index
@@ -1019,8 +1041,8 @@ async function updatePurchaseOrder(req,res,orderId,errorLog) {
     for(const {row} of reusable){
       if(row.isActive===false) await db.updateRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id,data:{isActive:true}});
     }
-    await db.updateRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId,data:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total,updatedAt:new Date().toISOString()}});
-    await saveEditHistory(db,"purchase_orders",orderId,user.id,before,{order:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total},sizes:data.sizes,items:requestedItems});
+    await db.updateRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId,data:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total,inciemData:data.inciemData?JSON.stringify(data.inciemData):"",updatedAt:new Date().toISOString()}});
+    await saveEditHistory(db,"purchase_orders",orderId,user.id,before,{order:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total},sizes:data.sizes,items:requestedItems,inciemData:data.inciemData});
     // Delete removed size rows only after the replacement structure and header
     // have been saved successfully.
     for(const row of related.sizes){
