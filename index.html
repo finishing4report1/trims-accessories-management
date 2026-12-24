@@ -3391,6 +3391,9 @@ function setupChromeDropdowns(){
     if(!select || instances.has(select.id))return;
     const wrap=document.createElement("div");
     wrap.className="chrome-select-wrap";
+    wrap.style.flex=select.style.flex||"";
+    wrap.style.minWidth=select.style.minWidth||"";
+    wrap.style.width=select.style.width||"100%";
     const trigger=document.createElement("button");
     trigger.type="button";
     trigger.className="chrome-select-trigger";
