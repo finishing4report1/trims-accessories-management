@@ -1051,8 +1051,16 @@ async function updatePurchaseOrder(req,res,orderId,errorLog) {
       }
     }
   } catch(err) {
+    // Preserve the underlying Appwrite error for diagnosis. Never log request
+    // headers, JWTs, API keys, or submitted form data.
+    const diagnostic = String(err?.message || "Unknown Appwrite error").slice(0, 600);
+    const errorCode = String(err?.code || "unknown");
+    errorLog("Purchase Order update failed. Appwrite code: " + errorCode + ". Error: " + diagnostic);
     await rollbackCreated(db,created,errorLog);
-    throw httpError(500,"Purchase Order update could not be completed. Refresh cloud records and contact the administrator if any details appear incomplete.");
+    throw httpError(
+      500,
+      "Purchase Order update failed. Appwrite code: " + errorCode + ". Details: " + diagnostic
+    );
   }
   return respond(res,200,{success:true,message:"Purchase Order updated successfully.",purchaseOrderId:orderId});
 }
