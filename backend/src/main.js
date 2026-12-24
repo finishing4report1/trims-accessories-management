@@ -1225,20 +1225,23 @@ async function getMovements(req, res) {
     const po = orderById.get(m.poId);
     const poSizes = sizesByPo.get(m.poId) || [];
     const detailRows = detailsByMovement.get(m.$id) || [];
-    const bySize = new Map(detailRows.map(d => [d.sizeLabel, d.quantity]));
-    // The detail rows are the immutable size-label snapshot for this transaction.
-    // Fall back to the current PO structure only for legacy movements without details.
+    // Each detail row is an immutable snapshot. INCIEM transactions can repeat
+    // a size label for different INCIEM rows, so preserve rows rather than keying by size alone.
     const labels = detailRows.length
       ? detailRows.map(d=>d.sizeLabel)
       : (item?.itemMode === "size" ? poSizes.map(x=>x.sizeLabel) : ["Overall"]);
+    const inciemLabels = detailRows.length
+      ? detailRows.map(d=>d.inciemLabel||"")
+      : labels.map(()=> "");
     return {
       id: m.$id, poId: m.poId, itemId: m.itemId,
       item: m.itemNameSnapshot || item?.itemName || "Unknown item",
       date: m.reportDate?.slice(0,10) || "",
       type: m.movementType,
       totalQty: m.totalQty,
-      values: labels.map(label => bySize.get(label) || 0),
+      values: detailRows.length ? detailRows.map(d=>d.quantity||0) : labels.map(()=>0),
       labels,
+      inciemLabels,
       buyer: po?.buyer || "", style: po?.style || "",
       colour: po?.colour || "", po: po?.po || ""
     };
@@ -1267,15 +1270,18 @@ async function updateMovement(req,res,movementId) {
   const ordered = details.slice().sort((a,b)=>a.sizeLabel.localeCompare(b.sizeLabel));
   // Match values against the same size-label order sent by the UI.
   const labels = Array.isArray(data.labels) ? data.labels.map(clean) : [];
-  if (labels.length !== values.length || new Set(labels).size !== labels.length) {
-    throw httpError(400,"The size labels are missing or invalid. Reload Report History and try again.");
+  const inciemLabels = Array.isArray(data.inciemLabels) ? data.inciemLabels.map(clean) : labels.map(()=>"");
+  if (labels.length !== values.length || inciemLabels.length !== values.length) {
+    throw httpError(400,"The size/INCIEM labels are missing. Reload Report History and try again.");
   }
-  const detailByLabel = new Map(details.map(d=>[d.sizeLabel,d]));
-  if (labels.some(label=>!detailByLabel.has(label))) {
-    throw httpError(409,"The saved size structure has changed. No changes were made.");
+  const composite = (label,inc)=>String(inc||"")+"::"+String(label||"");
+  const detailByKey = new Map(details.map(d=>[composite(d.sizeLabel,d.inciemLabel||""),d]));
+  const keys=labels.map((label,i)=>composite(label,inciemLabels[i]));
+  if (new Set(keys).size!==keys.length || keys.some(key=>!detailByKey.has(key))) {
+    throw httpError(409,"The saved size/INCIEM structure has changed. No changes were made.");
   }
   for (let i=0;i<labels.length;i++) {
-    await db.updateRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:detailByLabel.get(labels[i]).$id,data:{quantity:values[i]}});
+    await db.updateRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:detailByKey.get(keys[i]).$id,data:{quantity:values[i]}});
   }
   const totalQty = values.reduce((sum,value)=>sum+value,0);
   await db.updateRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:movementId,data:{
@@ -1325,7 +1331,22 @@ async function createMovement(req, res) {
   if (item.poId !== poId) throw httpError(400, "Selected item does not belong to this Purchase Order.");
   const poSizes = await listAllRows(db,TABLES.sizes,[Query.equal("poId",poId)]);
   poSizes.sort((a,b)=>a.sizePosition-b.sizePosition);
-  const labels = item.itemMode === "size" ? poSizes.map(x=>x.sizeLabel) : ["Overall"];
+  let labels = item.itemMode === "size" ? poSizes.map(x=>x.sizeLabel) : ["Overall"];
+  let inciemLabels = labels.map(()=>"");
+  if(item.itemMode==="size" && data.inciemLabels!==undefined){
+    const inc=(()=>{try{return po.inciemData?JSON.parse(po.inciemData):null;}catch{return null;}})();
+    if(inc?.enabled){
+      const names=inc.items.map(x=>x.name);
+      const expected=names.length*inc.sizes.length;
+      if(!Array.isArray(data.labels)||!Array.isArray(data.inciemLabels)||values.length!==expected||data.labels.length!==expected||data.inciemLabels.length!==expected){
+        throw httpError(400,"Quantity fields do not match the saved INCIEM and size structure.");
+      }
+      labels=data.labels.map(clean);inciemLabels=data.inciemLabels.map(clean);
+      const allowed=new Set(names.flatMap(name=>inc.sizes.map(size=>name+"::"+size)));
+      const keys=labels.map((label,i)=>inciemLabels[i]+"::"+label);
+      if(keys.some(key=>!allowed.has(key))||new Set(keys).size!==expected) throw httpError(400,"Invalid or duplicate INCIEM/size combination.");
+    }
+  }
   if (values.length !== labels.length) throw httpError(400, "Quantity fields do not match the saved item size structure. Reload the page and try again.");
   const totalQty = values.reduce((a,b)=>a+b,0);
   // Multiple transactions for the same PO, item, date and type are allowed.
@@ -1338,7 +1359,7 @@ async function createMovement(req, res) {
     }});
     for (let i=0;i<labels.length;i++) {
       await db.createRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:ID.unique(),data:{
-        movementId:movement.$id,sizeLabel:labels[i],quantity:values[i]
+        movementId:movement.$id,sizeLabel:labels[i],inciemLabel:inciemLabels[i]||"",quantity:values[i]
       }});
     }
   } catch (err) {
