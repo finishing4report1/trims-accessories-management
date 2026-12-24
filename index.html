@@ -244,7 +244,7 @@ td input{min-width:78px;padding:8px}
   #calc>.panel:not(#printArea){display:none!important}
   #printArea{display:block!important;width:100%!important;border:0!important;padding:0!important;margin:0!important;overflow:visible!important}
   #reportBody{width:100%!important;max-width:100%!important}
-  #reportBody .reportTitle{background:#dce8f7!important;color:#172f4d!important;border:1px solid #9eb4d1!important;border-radius:0!important;padding:8px 10px!important;margin:0 0 8px!important;text-align:center!important;break-inside:avoid}
+  #reportBody .reportTitle{background:#183653!important;color:#fff!important;border:1px solid #10263b!important;border-radius:0!important;padding:8px 10px!important;margin:0 0 8px!important;text-align:center!important;break-inside:avoid}
   #reportBody .reportTitle h2{margin:0 0 6px!important;font-size:16pt!important}
   #reportBody .reportTitle p{margin:4px 0!important}
   #reportBody .tablewrap{overflow:visible!important;width:100%!important;margin:0 0 7px!important}
@@ -259,6 +259,19 @@ td input{min-width:78px;padding:8px}
   #reportBody h2:not(.reportTitle h2)+.tablewrap table thead th{background:#e8efdf!important}
   #reportBody h2:not(.reportTitle h2)+.tablewrap{break-inside:avoid}
   #reportBody p.muted{font-size:8pt!important;color:#66758a!important;margin:6px 0!important}
+  #reportBody .item-section-title{border:1px solid currentColor!important;border-bottom:0!important;padding:6px 8px!important;font-weight:800!important}
+  #reportBody .item-section-table{margin-bottom:9px!important}
+  #reportBody .item-section-table th{font-weight:800!important}
+  #reportBody .item-section-table tr.subtotal td{font-weight:800!important}
+  #reportBody .item-color-0{--item-ink:#245b35;--item-head:#dcefdc;--item-total:#eaf5e7;--item-row:#f5faf3}
+  #reportBody .item-color-1{--item-ink:#8a5a00;--item-head:#ffedbd;--item-total:#fff3d4;--item-row:#fffaf0}
+  #reportBody .item-color-2{--item-ink:#254f91;--item-head:#dce8fb;--item-total:#e9f0fc;--item-row:#f5f8fe}
+  #reportBody .item-color-3{--item-ink:#70418b;--item-head:#eadcf4;--item-total:#f2eafa;--item-row:#faf6fd}
+  #reportBody .item-color-4{--item-ink:#176b70;--item-head:#d7eeee;--item-total:#e5f5f4;--item-row:#f3fafa}
+  #reportBody .item-section-title.item-color-0,#reportBody .item-section-title.item-color-1,#reportBody .item-section-title.item-color-2,#reportBody .item-section-title.item-color-3,#reportBody .item-section-title.item-color-4{color:var(--item-ink)!important;background:var(--item-head)!important;border-color:var(--item-ink)!important}
+  #reportBody .item-section-table.item-color-0 th,#reportBody .item-section-table.item-color-1 th,#reportBody .item-section-table.item-color-2 th,#reportBody .item-section-table.item-color-3 th,#reportBody .item-section-table.item-color-4 th{background:var(--item-head)!important;color:var(--item-ink)!important}
+  #reportBody .item-section-table.item-color-0 tr.subtotal td,#reportBody .item-section-table.item-color-1 tr.subtotal td,#reportBody .item-section-table.item-color-2 tr.subtotal td,#reportBody .item-section-table.item-color-3 tr.subtotal td,#reportBody .item-section-table.item-color-4 tr.subtotal td{background:var(--item-total)!important}
+  #reportBody .item-section-table.item-color-0 tbody tr:first-child td,#reportBody .item-section-table.item-color-1 tbody tr:first-child td,#reportBody .item-section-table.item-color-2 tbody tr:first-child td,#reportBody .item-section-table.item-color-3 tbody tr:first-child td,#reportBody .item-section-table.item-color-4 tbody tr:first-child td{background:var(--item-row)!important}
   #reportBody .note{background:#f3f6fb!important;border:1px solid #d4deeb!important}
 }
 
@@ -2893,7 +2906,9 @@ function renderHistory(){
     `;
   }
 
-  for(const item of p.items){
+  for(let itemIndex=0;itemIndex<p.items.length;itemIndex++){
+    const item=p.items[itemIndex];
+    const itemColorClass=`item-color-${itemIndex%5}`;
     const selectedDate=dateFilterValue("hDate");
     const moves=store.moves.filter(
       m=>m.poId===p.id &&
@@ -2917,10 +2932,10 @@ function renderHistory(){
     const delivered=headers.map(()=>0);
 
     output+=`
-      <h2 style="margin-top:25px">
+      <h2 class="item-section-title ${itemColorClass}" style="margin-top:25px">
       Item: ${esc(item.name)}
       </h2>
-      <div class="tablewrap">
+      <div class="tablewrap item-section-table ${itemColorClass}">
       <table>
       <thead>
       <tr>
