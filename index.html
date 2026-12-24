@@ -199,6 +199,24 @@ th{background:#eef3fc;color:#405574}
 td input{min-width:78px;padding:8px}
 .sizeinput{width:90px}
 .subtotal{background:#eaf2ff;font-weight:800}
+.inciem-switch{display:flex;align-items:center;gap:18px;padding:14px;margin:12px 0 18px;background:#eaf1ff;border:1px solid #b9ceff;border-radius:10px;flex-wrap:wrap}
+.inciem-switch>div:first-child{min-width:170px}
+.inciem-switch strong{font-size:19px;color:#173b70}
+.switch{position:relative;display:inline-block;width:62px;height:34px;flex:0 0 auto}
+.switch input{opacity:0;width:0;height:0}
+.switch .slider{position:absolute;inset:0;cursor:pointer;background:#aab7c9;border-radius:30px;transition:.2s}
+.switch .slider:before{content:"";position:absolute;width:26px;height:26px;left:4px;top:4px;background:white;border-radius:50%;transition:.2s}
+.switch input:checked+.slider{background:#2862dc}
+.switch input:checked+.slider:before{transform:translateX(28px)}
+.inciem-table{min-width:900px}
+.inciem-table th:first-child,.inciem-table td:first-child{min-width:150px}
+.inciem-table thead th{background:#102f63;color:white;text-align:center}
+.inciem-table input{width:82px;min-width:70px}
+.inciem-name{width:145px!important;min-width:125px!important}
+.inciem-total{text-align:center;font-weight:800;background:#edf3ff}
+.inciem-table tfoot th,.inciem-table tfoot td{background:#102f63;color:#fff;font-weight:800}
+#inciemEntry[hidden],#normalSizeEntry[hidden]{display:none}
+
 .pill{
   background:#e7f7ed;
   color:#127b50;
@@ -592,20 +610,30 @@ Enter Purchase Order details and size-wise quantities.
 Enter up to 12 size names manually.
 </p>
 
-<div class="tablewrap">
+<div class="inciem-switch no-print">
+  <div><strong>INCIEM</strong><div class="muted">Enable INCIEM-wise order</div></div>
+  <label class="switch"><input id="inciemEnabled" type="checkbox"><span class="slider"></span></label>
+  <div class="muted">Enter up to 6 INCIEMs and add size-wise quantities manually.</div>
+</div>
+<div id="normalSizeEntry" class="tablewrap">
 <table>
-<thead>
-<tr>
-<th>Field</th>
-<th colspan="12">Sizes</th>
-<th>Total</th>
-</tr>
-</thead>
-<tbody>
-<tr id="sizeLabels"><th>Size</th></tr>
-<tr id="sizeQty"><th>Order Qty</th></tr>
-</tbody>
+<thead><tr><th>Field</th><th colspan="12">Sizes</th><th>Total</th></tr></thead>
+<tbody><tr id="sizeLabels"><th>Size</th></tr><tr id="sizeQty"><th>Order Qty</th></tr></tbody>
 </table>
+</div>
+<div id="inciemEntry" hidden>
+  <div class="muted">Enter up to 12 size names across the top. Enter an INCIEM name/code and its quantity for every size.</div>
+  <div class="tablewrap">
+    <table class="inciem-table">
+      <thead><tr id="inciemSizeHead"><th>INCIEM</th></tr></thead>
+      <tbody id="inciemRows"></tbody>
+      <tfoot><tr class="subtotal"><th colspan="13">Grand Total Quantity</th><td id="inciemGrandTotal">0</td></tr></tfoot>
+    </table>
+  </div>
+  <div class="row no-print" style="margin-top:10px">
+    <button class="btn light" id="addInciem" type="button">+ Add INCIEM</button>
+    <span class="muted">Maximum 6 INCIEM entries.</span>
+  </div>
 </div>
 
 <p>
@@ -1290,6 +1318,9 @@ function canEdit(){
 }
 
 let editingPoId=null;
+let inciemRows=[{name:'INCIEM A',quantities:[]},{name:'INCIEM B',quantities:[]},{name:'INCIEM C',quantities:[]}];
+let inciemSizes=Array(12).fill('');
+
 let editingMovementId=null;
 let movementEditLabels=null;
 let pendingDelete=null;
@@ -1318,6 +1349,12 @@ function beginEditPo(id){
   // Read each array directly so Edit restores every saved size and quantity.
   sizeEls().forEach((e,i)=>{e.value=p.sizes[i]??"";});
   qtyEls().forEach((e,i)=>{e.value=p.qty[i]??"";});
+  if(p.inciemData?.enabled){
+    $("inciemEnabled").checked=true;$("normalSizeEntry").hidden=true;$("inciemEntry").hidden=false;
+    inciemSizes=Array(12).fill('');(p.inciemData.sizes||[]).forEach((s,i)=>{inciemSizes[i]=s;});
+    inciemRows=(p.inciemData.items||[]).map(x=>({name:x.name,quantities:[...(x.quantities||[])]}));
+    renderInciemTable();
+  }else{resetInciem();}
   items=p.items.map(i=>({name:i.name,mode:i.mode}));renderItems();totalPo();updatePoLock();
   $("savePo").textContent="Update Purchase Order";
   page("po");window.scrollTo({top:0,behavior:"smooth"});
@@ -1811,6 +1848,56 @@ const qtyEls=()=>[
   ...document.querySelectorAll("[data-qty]")
 ];
 
+function inciemEnabled(){return $("inciemEnabled").checked;}
+function renderInciemTable(){
+  const head=$("inciemSizeHead");
+  head.innerHTML='<th>INCIEM</th>'+inciemSizes.map((s,i)=>'<th><input data-inciem-size="'+i+'" aria-label="Size '+(i+1)+'" placeholder="Size '+(i+1)+'" value="'+esc(s)+'"></th>').join("")+'<th>Total</th>';
+  $("inciemRows").innerHTML=inciemRows.map((row,r)=>'<tr><th><input class="inciem-name" data-inciem-name="'+r+'" aria-label="INCIEM name '+(r+1)+'" placeholder="INCIEM '+String.fromCharCode(65+r)+' / Code" value="'+esc(row.name||'')+'"></th>'+inciemSizes.map((s,c)=>'<td><input type="number" min="0" step="1" data-inciem-qty="'+r+'" data-inciem-col="'+c+'" aria-label="'+esc((row.name||'INCIEM '+(r+1))+' '+(s||'Size '+(c+1)))+'" value="'+esc(row.quantities?.[c]??'')+'" '+(!s?'disabled':'')+'></td>').join("")+'<td class="inciem-total" id="inciemTotal'+r+'">0</td></tr>').join("");
+  head.querySelectorAll("[data-inciem-size]").forEach(el=>el.oninput=()=>{
+    inciemSizes[Number(el.dataset.inciemSize)]=el.value;
+    renderInciemTable();
+  });
+  $("inciemRows").querySelectorAll("[data-inciem-name]").forEach(el=>el.oninput=()=>{
+    inciemRows[Number(el.dataset.inciemName)].name=el.value;
+  });
+  $("inciemRows").querySelectorAll("[data-inciem-qty]").forEach(el=>el.oninput=()=>{
+    const r=Number(el.dataset.inciemQty),c=Number(el.dataset.inciemCol);
+    inciemRows[r].quantities[c]=el.value;
+    updateInciemTotals();
+  });
+  updateInciemTotals();
+  $("addInciem").disabled=inciemRows.length>=6;
+}
+function updateInciemTotals(){
+  let grand=0;
+  inciemRows.forEach((row,i)=>{
+    const total=inciemSizes.reduce((sum,size,c)=>sum+(size?(number(row.quantities?.[c])||0):0),0);
+    grand+=total;
+    const cell=$("inciemTotal"+i);if(cell)cell.textContent=total.toLocaleString();
+  });
+  $("inciemGrandTotal").textContent=grand.toLocaleString();
+  $("poTotal").textContent=grand.toLocaleString();
+}
+$("inciemEnabled").onchange=()=>{
+  const enabled=inciemEnabled();
+  $("normalSizeEntry").hidden=enabled;
+  $("inciemEntry").hidden=!enabled;
+  if(enabled)renderInciemTable();else totalPo();
+};
+$("addInciem").onclick=()=>{
+  if(inciemRows.length>=6)return;
+  inciemRows.push({name:"INCIEM "+String.fromCharCode(65+inciemRows.length),quantities:[]});
+  renderInciemTable();
+};
+function resetInciem(){
+  $("inciemEnabled").checked=false;
+  $("normalSizeEntry").hidden=false;
+  $("inciemEntry").hidden=true;
+  inciemSizes=Array(12).fill('');
+  inciemRows=[{name:'INCIEM A',quantities:[]},{name:'INCIEM B',quantities:[]},{name:'INCIEM C',quantities:[]}];
+  renderInciemTable();
+}
+
 function totalPo(){
   let total=0;
 
@@ -2024,6 +2111,7 @@ async function loadCloudPurchaseOrders(){
 
       sizes:p.sizes.map(s=>s.size),
       qty:p.sizes.map(s=>s.quantity),
+      inciemData:p.inciemData||null,
 
       items:p.items.map(i=>({
         id:i.id,
@@ -2080,6 +2168,7 @@ $("savePo").onclick=async()=>{
     po:$("ponum").value.trim(),
     sizes:[],
     qty:[],
+    inciemData:null,
     items:items.map(i=>({...i}))
   };
 
@@ -2100,62 +2189,36 @@ $("savePo").onclick=async()=>{
     return;
   }
 
-  const seen=new Set();
-
-  for(let i=0;i<12;i++){
-    const size=sizeEls()[i].value.trim();
-    const raw=qtyEls()[i].value.trim();
-
-    if(!size && raw){
-      showMessage(
-        "poMsg",
-        "Enter a size name for every quantity.",
-        true
-      );
-      return;
-    }
-
-    if(size){
-      if(seen.has(norm(size))){
-        showMessage(
-          "poMsg",
-          "Duplicate size: "+size,
-          true
-        );
-        return;
+  if(inciemEnabled()){
+    const usedSizes=inciemSizes.map(x=>String(x||'').trim());
+    const activeSizes=usedSizes.map((s,i)=>({s,i})).filter(x=>x.s);
+    if(!activeSizes.length){showMessage("poMsg","Enter at least one size name.",true);return;}
+    if(new Set(activeSizes.map(x=>norm(x.s))).size!==activeSizes.length){showMessage("poMsg","Duplicate size names are not allowed.",true);return;}
+    const usedNames=inciemRows.map(x=>String(x.name||'').trim());
+    if(inciemRows.length<3||usedNames.some(x=>!x)){showMessage("poMsg","Enter a name/code for every INCIEM row.",true);return;}
+    if(new Set(usedNames.map(norm)).size!==usedNames.length){showMessage("poMsg","INCIEM names/codes must be unique.",true);return;}
+    const normalizedRows=inciemRows.map(row=>({name:String(row.name).trim(),quantities:activeSizes.map(({i})=>number(row.quantities?.[i]??0))}));
+    if(normalizedRows.some(row=>row.quantities.some(v=>v===null))){showMessage("poMsg","Enter valid non-negative whole-number quantities.",true);return;}
+    p.sizes=activeSizes.map(x=>x.s);
+    p.qty=activeSizes.map((x,j)=>normalizedRows.reduce((sum,row)=>sum+row.quantities[j],0));
+    p.inciemData={enabled:true,sizes:p.sizes,items:normalizedRows};
+  }else{
+    const seen=new Set();
+    for(let i=0;i<12;i++){
+      const size=sizeEls()[i].value.trim();
+      const raw=qtyEls()[i].value.trim();
+      if(!size && raw){showMessage("poMsg","Enter a size name for every quantity.",true);return;}
+      if(size){
+        if(seen.has(norm(size))){showMessage("poMsg","Duplicate size: "+size,true);return;}
+        seen.add(norm(size));
+        const qty=number(raw||0);
+        if(qty===null){showMessage("poMsg","Invalid size-wise quantity.",true);return;}
+        p.sizes.push(size);p.qty.push(qty);
       }
-
-      seen.add(norm(size));
-
-      const qty=number(raw||0);
-
-      if(qty===null){
-        showMessage(
-          "poMsg",
-          "Invalid size-wise quantity.",
-          true
-        );
-        return;
-      }
-
-      p.sizes.push(size);
-      p.qty.push(qty);
     }
   }
-
-  const total=p.qty.reduce(
-    (sum,qty)=>sum+qty,
-    0
-  );
-
-  if(!p.sizes.length || total<=0){
-    showMessage(
-      "poMsg",
-      "Enter at least one size and a positive total quantity.",
-      true
-    );
-    return;
-  }
+  const total=p.qty.reduce((sum,qty)=>sum+qty,0);
+  if(!p.sizes.length||total<=0){showMessage("poMsg","Enter at least one size and a positive total quantity.",true);return;}
 
   const payload={
     date:p.date,
@@ -2248,6 +2311,7 @@ $("newPo").onclick=()=>{
 
   sizeEls().forEach(e=>e.value="");
   qtyEls().forEach(e=>e.value="");
+  resetInciem();
 
   items=[];
   renderItems();
