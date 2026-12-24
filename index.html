@@ -430,6 +430,25 @@ td input{min-width:78px;padding:8px}
 .item-section-table .balance-row td{background:#fff000!important;font-weight:800}
 .item-section-table .order-received-percent td{background:#f7d7d7!important;font-weight:800}
 
+
+/* Chrome-friendly custom dropdowns: visual layer only; original selects remain the data source. */
+.chrome-select-wrap{position:relative;width:100%;min-width:0}
+.chrome-select-wrap select.chrome-select-source{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.chrome-select-trigger{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:10px 13px;border:1px solid #cdd9e8;border-radius:10px;background:#fff;color:#1a2d46;text-align:left;box-shadow:0 1px 2px rgba(20,39,65,.04);cursor:pointer}
+.chrome-select-trigger:focus-visible{outline:3px solid rgba(53,105,233,.28);border-color:#3569e9}
+.chrome-select-trigger[aria-expanded="true"]{border-color:#3569e9;box-shadow:0 0 0 3px rgba(53,105,233,.12)}
+.chrome-select-value{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chrome-select-chevron{flex:0 0 auto;color:#64748b;font-size:13px;transition:transform .15s}
+.chrome-select-trigger[aria-expanded="true"] .chrome-select-chevron{transform:rotate(180deg)}
+.chrome-select-menu{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:3000;max-height:min(300px,55vh);overflow-y:auto;padding:5px;background:#fff;border:1px solid #d6e0ed;border-radius:12px;box-shadow:0 14px 34px rgba(20,39,65,.2);overscroll-behavior:contain}
+.chrome-select-menu[hidden]{display:none}
+.chrome-select-option{display:block;width:100%;min-height:42px;padding:10px 12px;border:0;border-radius:8px;background:#fff;color:#1a2d46;text-align:left;font-size:14px;cursor:pointer}
+.chrome-select-option:hover,.chrome-select-option:focus-visible{background:#edf4ff;outline:0}
+.chrome-select-option[aria-selected="true"]{background:#e8f0ff;color:#174aab;font-weight:700}
+.chrome-select-option:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:680px){.chrome-select-menu{max-height:50vh}.chrome-select-option{min-height:46px;font-size:15px}.chrome-select-trigger{min-height:46px}}
+@media print{.chrome-select-wrap{display:none!important}}
+
 </style>
 </head>
 
@@ -3362,6 +3381,96 @@ async function initializeApp(){
   }
 }
 
+
+/* Replace selected native Chrome popups with accessible touch-friendly menus.
+   Native select values/events remain authoritative for the existing app logic. */
+function setupChromeDropdowns(){
+  const targetIds=["itemMode","mBuyer","mStyle","mColour","mPo","mType","mItem","txPo","txType"];
+  const instances=new Map();
+  function enhance(select){
+    if(!select || instances.has(select.id))return;
+    const wrap=document.createElement("div");
+    wrap.className="chrome-select-wrap";
+    const trigger=document.createElement("button");
+    trigger.type="button";
+    trigger.className="chrome-select-trigger";
+    trigger.setAttribute("aria-haspopup","listbox");
+    trigger.setAttribute("aria-expanded","false");
+    trigger.innerHTML='<span class="chrome-select-value"></span><span class="chrome-select-chevron" aria-hidden="true">▾</span>';
+    const menu=document.createElement("div");
+    menu.className="chrome-select-menu";
+    menu.setAttribute("role","listbox");
+    menu.hidden=true;
+    select.parentNode.insertBefore(wrap,select);
+    wrap.appendChild(select);
+    wrap.appendChild(trigger);
+    wrap.appendChild(menu);
+    select.classList.add("chrome-select-source");
+    const valueNode=trigger.querySelector(".chrome-select-value");
+    let activeIndex=-1;
+    function close(){menu.hidden=true;trigger.setAttribute("aria-expanded","false");activeIndex=-1}
+    function choose(index){
+      const option=select.options[index];
+      if(!option || option.disabled)return;
+      select.selectedIndex=index;
+      select.dispatchEvent(new Event("input",{bubbles:true}));
+      select.dispatchEvent(new Event("change",{bubbles:true}));
+      sync();close();trigger.focus();
+    }
+    function sync(){
+      const option=select.options[select.selectedIndex];
+      valueNode.textContent=option?option.textContent.trim():"Select...";
+      trigger.disabled=select.disabled;
+      menu.innerHTML="";
+      [...select.options].forEach((option,index)=>{
+        const button=document.createElement("button");
+        button.type="button";button.className="chrome-select-option";
+        button.setAttribute("role","option");
+        button.setAttribute("aria-selected",index===select.selectedIndex?"true":"false");
+        button.disabled=option.disabled;
+        button.textContent=option.textContent.trim();
+        button.addEventListener("click",()=>choose(index));
+        menu.appendChild(button);
+      });
+    }
+    function open(){
+      if(trigger.disabled)return;
+      sync();menu.hidden=false;trigger.setAttribute("aria-expanded","true");
+      const selected=menu.children[select.selectedIndex];
+      if(selected)selected.scrollIntoView({block:"nearest"});
+    }
+    trigger.addEventListener("click",()=>menu.hidden?open():close());
+    trigger.addEventListener("keydown",event=>{
+      if(["ArrowDown","ArrowUp","Enter"," "].includes(event.key)){
+        event.preventDefault();
+        if(menu.hidden){open();return}
+        const enabled=[...select.options].map((o,i)=>o.disabled?-1:i).filter(i=>i>=0);
+        if(event.key==="Enter"||event.key===" "){choose(activeIndex>=0?activeIndex:select.selectedIndex);return}
+        const current=enabled.indexOf(activeIndex>=0?activeIndex:select.selectedIndex);
+        activeIndex=enabled[Math.max(0,Math.min(enabled.length-1,current+(event.key==="ArrowDown"?1:-1)))];
+        [...menu.children].forEach((el,i)=>el.tabIndex=i===activeIndex?0:-1);
+        menu.children[activeIndex]?.focus();
+      }else if(event.key==="Escape"){close()}
+    });
+    menu.addEventListener("keydown",event=>{
+      const buttons=[...menu.querySelectorAll("button:not(:disabled)")];
+      const index=buttons.indexOf(document.activeElement);
+      if(event.key==="ArrowDown"||event.key==="ArrowUp"){
+        event.preventDefault();buttons[Math.max(0,Math.min(buttons.length-1,index+(event.key==="ArrowDown"?1:-1)))]?.focus();
+      }else if(event.key==="Escape"){event.preventDefault();close();trigger.focus()}
+      else if(event.key==="Tab"){close()}
+    });
+    document.addEventListener("click",event=>{if(!wrap.contains(event.target))close()});
+    select.addEventListener("change",sync);
+    const observer=new MutationObserver(sync);
+    observer.observe(select,{childList:true,subtree:true,attributes:true,characterData:true});
+    instances.set(select.id,{sync,close});
+    sync();
+  }
+  targetIds.forEach(id=>enhance(document.getElementById(id)));
+}
+
+setupChromeDropdowns();
 setupPoMobileSuggestions();
 initializeApp();
 
