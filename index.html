@@ -290,11 +290,11 @@ td input{min-width:78px;padding:8px}
   #pdfPrintReport .pdf-item-name{font-weight:800!important;font-size:8pt!important;min-width:0!important}
   #pdfPrintReport .order-received-percent td{background:#f7d7d7!important;color:#222!important;font-weight:800!important}
   #pdfPrintReport tr.subtotal td{font-weight:800!important}
-  #pdfPrintReport .pdf-item-section.item-color-0 th,#pdfPrintReport .pdf-item-section.item-color-0 .pdf-item-name{background:#e2f0dc!important}
-  #pdfPrintReport .pdf-item-section.item-color-1 th,#pdfPrintReport .pdf-item-section.item-color-1 .pdf-item-name{background:#fff0c5!important}
-  #pdfPrintReport .pdf-item-section.item-color-2 th,#pdfPrintReport .pdf-item-section.item-color-2 .pdf-item-name{background:#dce7f8!important}
-  #pdfPrintReport .pdf-item-section.item-color-3 th,#pdfPrintReport .pdf-item-section.item-color-3 .pdf-item-name{background:#eadff3!important}
-  #pdfPrintReport .pdf-item-section.item-color-4 th,#pdfPrintReport .pdf-item-section.item-color-4 .pdf-item-name{background:#d8eeee!important}
+  #pdfPrintReport .pdf-item-section.item-color-0 th,#pdfPrintReport .pdf-item-section.item-color-0 .pdf-item-name{background:#dcefdc!important}
+  #pdfPrintReport .pdf-item-section.item-color-1 th,#pdfPrintReport .pdf-item-section.item-color-1 .pdf-item-name{background:#ffedbd!important}
+  #pdfPrintReport .pdf-item-section.item-color-2 th,#pdfPrintReport .pdf-item-section.item-color-2 .pdf-item-name{background:#dce8fb!important}
+  #pdfPrintReport .pdf-item-section.item-color-3 th,#pdfPrintReport .pdf-item-section.item-color-3 .pdf-item-name{background:#eadcf4!important}
+  #pdfPrintReport .pdf-item-section.item-color-4 th,#pdfPrintReport .pdf-item-section.item-color-4 .pdf-item-name{background:#d7eeee!important}
   #pdfPrintReport .pdf-item-section.item-color-0 tr.subtotal td{background:#eaf5e7!important}
   #pdfPrintReport .pdf-item-section.item-color-1 tr.subtotal td{background:#fff3d4!important}
   #pdfPrintReport .pdf-item-section.item-color-2 tr.subtotal td{background:#e9f0fc!important}
@@ -343,11 +343,11 @@ td input{min-width:78px;padding:8px}
 .reportTitle .report-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .item-movement-table{width:100%;border-collapse:collapse}
 .item-movement-table .pdf-item-name{font-weight:800;text-align:center;vertical-align:middle;min-width:76px}
-.item-section-table.item-color-0 th,.item-section-table.item-color-0 .pdf-item-name{background:#e2f0dc;color:#245b35}
-.item-section-table.item-color-1 th,.item-section-table.item-color-1 .pdf-item-name{background:#fff0c5;color:#8a5a00}
-.item-section-table.item-color-2 th,.item-section-table.item-color-2 .pdf-item-name{background:#dce7f8;color:#254f91}
-.item-section-table.item-color-3 th,.item-section-table.item-color-3 .pdf-item-name{background:#eadff3;color:#70418b}
-.item-section-table.item-color-4 th,.item-section-table.item-color-4 .pdf-item-name{background:#d8eeee;color:#176b70}
+.item-section-table.item-color-0 th,.item-section-table.item-color-0 .pdf-item-name{background:#dcefdc;color:#245b35}
+.item-section-table.item-color-1 th,.item-section-table.item-color-1 .pdf-item-name{background:#ffedbd;color:#8a5a00}
+.item-section-table.item-color-2 th,.item-section-table.item-color-2 .pdf-item-name{background:#dce8fb;color:#254f91}
+.item-section-table.item-color-3 th,.item-section-table.item-color-3 .pdf-item-name{background:#eadcf4;color:#70418b}
+.item-section-table.item-color-4 th,.item-section-table.item-color-4 .pdf-item-name{background:#d7eeee;color:#176b70}
 .item-section-table.item-color-0 tr.subtotal td{background:#eaf5e7}
 .item-section-table.item-color-1 tr.subtotal td{background:#fff3d4}
 .item-section-table.item-color-2 tr.subtotal td{background:#e9f0fc}
@@ -2989,7 +2989,7 @@ function renderHistory(){
     output+=movementRows(receivedMoves,received);
     const balanceForReceive=received.map((v,i)=>v-order[i]);
     output+=reportRow("Total Received",received);
-    output+=reportRow("Balance for Receive (+ Over / - Short)",balanceForReceive,"balance-row");
+    output+=reportRow("Balance for Receive (+ / - )",balanceForReceive,"balance-row");
 
     const percentageValues=order.map((qty,index)=>qty>0?(received[index]/qty*100).toFixed(1)+"%":"—");
     const orderTotal=total(order);
