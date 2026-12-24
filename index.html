@@ -252,6 +252,56 @@ td input{min-width:78px;padding:8px}
   }
   .panel{padding:14px}
 }
+/* Calculated Quantity report: keep the full size matrix readable on narrow screens. */
+@media screen and (max-width:680px){
+  #reportBody{width:100%;max-width:100%;min-width:0}
+  #reportBody .tablewrap{
+    display:block;
+    width:100%;
+    max-width:100%;
+    overflow-x:auto;
+    overflow-y:hidden;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior-x:contain;
+    margin-bottom:12px
+  }
+  #reportBody .tablewrap>table{
+    width:max-content;
+    min-width:100%;
+    table-layout:auto;
+    font-size:12px
+  }
+  #reportBody .tablewrap>table th,
+  #reportBody .tablewrap>table td{
+    white-space:nowrap;
+    min-width:58px;
+    padding:9px 8px;
+    text-align:center;
+    vertical-align:middle
+  }
+  #reportBody .item-movement-table{
+    width:max-content;
+    min-width:100%;
+    table-layout:auto
+  }
+  #reportBody .item-movement-table th:first-child,
+  #reportBody .item-movement-table td:first-child{min-width:105px;width:105px}
+  #reportBody .item-movement-table th:nth-child(2),
+  #reportBody .item-movement-table td:nth-child(2){min-width:108px;width:108px}
+  #reportBody .item-movement-table th:nth-child(3),
+  #reportBody .item-movement-table td:nth-child(3){min-width:158px;width:158px}
+  #reportBody .item-movement-table th:last-child,
+  #reportBody .item-movement-table td:last-child{min-width:78px;width:78px}
+  #reportBody .item-movement-table th:nth-child(n+4):not(:last-child),
+  #reportBody .item-movement-table td:nth-child(n+4):not(:last-child){min-width:64px;width:64px}
+  #reportBody .item-movement-table .pdf-item-name{
+    white-space:normal;
+    overflow-wrap:anywhere;
+    min-width:105px;
+    max-width:105px
+  }
+  #reportBody .reportTitle{overflow-wrap:anywhere}
+}
 @page{size:A4 portrait;margin:0.2in}
 @media print{
   html,body{width:100%;min-width:0;margin:0!important;padding:0!important;background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
