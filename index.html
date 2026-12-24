@@ -1854,8 +1854,11 @@ function renderInciemTable(){
   head.innerHTML='<th>INCIEM</th>'+inciemSizes.map((s,i)=>'<th><input data-inciem-size="'+i+'" aria-label="Size '+(i+1)+'" placeholder="Size '+(i+1)+'" value="'+esc(s)+'"></th>').join("")+'<th>Total</th>';
   $("inciemRows").innerHTML=inciemRows.map((row,r)=>'<tr><th><input class="inciem-name" data-inciem-name="'+r+'" aria-label="INCIEM name '+(r+1)+'" placeholder="INCIEM '+String.fromCharCode(65+r)+' / Code" value="'+esc(row.name||'')+'"></th>'+inciemSizes.map((s,c)=>'<td><input type="number" min="0" step="1" data-inciem-qty="'+r+'" data-inciem-col="'+c+'" aria-label="'+esc((row.name||'INCIEM '+(r+1))+' '+(s||'Size '+(c+1)))+'" value="'+esc(row.quantities?.[c]??'')+'" '+(!s?'disabled':'')+'></td>').join("")+'<td class="inciem-total" id="inciemTotal'+r+'">0</td></tr>').join("");
   head.querySelectorAll("[data-inciem-size]").forEach(el=>el.oninput=()=>{
-    inciemSizes[Number(el.dataset.inciemSize)]=el.value;
-    renderInciemTable();
+    const col=Number(el.dataset.inciemSize);
+    inciemSizes[col]=el.value;
+    document.querySelectorAll('[data-inciem-col="'+col+'"]').forEach(input=>{
+      input.disabled=!String(el.value||'').trim();
+    });
   });
   $("inciemRows").querySelectorAll("[data-inciem-name]").forEach(el=>el.oninput=()=>{
     inciemRows[Number(el.dataset.inciemName)].name=el.value;
@@ -1912,6 +1915,7 @@ function totalPo(){
 qtyEls().forEach(e=>{
   e.addEventListener("input",totalPo);
 });
+renderInciemTable();
 
 /* ============================================
    ITEM MANAGEMENT
@@ -2227,10 +2231,8 @@ $("savePo").onclick=async()=>{
     colour:p.colour,
     po:p.po,
 
-    sizes:p.sizes.map((size,index)=>({
-      size,
-      quantity:p.qty[index]
-    })),
+    sizes:p.sizes.map((size,index)=>({size,quantity:p.qty[index]})),
+    inciemData:p.inciemData,
 
     items:p.items.map(i=>({
       name:i.name,
