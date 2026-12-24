@@ -3249,11 +3249,11 @@ function renderHistory(){
           <td></td><td></td><td>${label}</td>${cells(values)}<td>${sumValues(values).toLocaleString()}</td>
         </tr>
       `;
-      const inciemSizeColWidth=(51/headers.length).toFixed(3);
+      const inciemSizeColWidth=(76/headers.length).toFixed(3);
       const inciemColGroup=`<colgroup>
-        <col style="width:16%"><col style="width:10%"><col style="width:17%">
+        <col style="width:8%"><col style="width:6%"><col style="width:8%">
         ${headers.map(()=>`<col style="width:${inciemSizeColWidth}%">`).join("")}
-        <col style="width:6%">
+        <col style="width:2%">
       </colgroup>`;
       output+=`<h2 class="item-section-title ${itemColorClass}">${esc(item.name)}</h2>
         <div class="tablewrap item-section-table pdf-item-section ${itemColorClass}">
