@@ -2495,7 +2495,7 @@ function renderMovementEditor(){
   }
 
   if(item.mode==="size"){
-    const isInciem=Boolean(activePo.inciemData?.enabled);
+    const isInciem=Boolean(activePo.inciemData?.enabled && !(editingMovementId && !movementEditInciemLabels?.length));
     if(isInciem){
       const incNames=Array.isArray(movementEditInciemLabels)&&movementEditInciemLabels.length
         ?[...new Set(movementEditInciemLabels)]
@@ -2637,6 +2637,7 @@ $("saveMovement").onclick=async()=>{
     const result=await callBackend(method,path,payload);
     editingMovementId=null;
     movementEditLabels=null;
+    movementEditInciemLabels=null;
     $("saveMovement").textContent="Save to Appwrite Cloud";
     $("cancelMovementEdit").hidden=true;
     const loaded=await loadCloudMovements();
