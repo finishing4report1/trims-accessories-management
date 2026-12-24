@@ -2551,18 +2551,14 @@ function movementInciemLabels(){
 
 function movementTotal(){
   const values=movementValues();
-
-  const total=values.reduce(
-    (a,b)=>a+(b||0),
-    0
-  );
-
+  const total=values.reduce((a,b)=>a+(b||0),0);
   $("mTotal").textContent=total.toLocaleString();
-
-  if($("movementSum")){
-    $("movementSum").textContent=
-      total.toLocaleString();
-  }
+  if($("movementSum"))$("movementSum").textContent=total.toLocaleString();
+  document.querySelectorAll("[data-inc-total]").forEach(cell=>{
+    const rowName=cell.closest("tr")?.querySelector("[data-inciem-label]")?.dataset.inciemLabel;
+    const rowTotal=[...document.querySelectorAll("[data-mqty]")].filter(input=>input.dataset.inciemLabel===rowName).reduce((sum,input)=>sum+(number(input.value.trim()||0)||0),0);
+    cell.textContent=rowTotal.toLocaleString();
+  });
 }
 
 /* ============================================
@@ -2771,10 +2767,10 @@ function renderTransactions(){
     const displayLabels=Array.isArray(m.labels)&&m.labels.length
       ?m.labels
       :labels;
-    const quantities=m.values.map((v,i)=>
-      esc(displayLabels[i]||"")+": "+
-      Number(v).toLocaleString()
-    ).join(" | ");
+    const quantities=m.values.map((v,i)=>{
+      const inc=m.inciemLabels?.[i]||"";
+      return (inc?esc(inc)+" / ":"")+esc(displayLabels[i]||"")+": "+Number(v).toLocaleString();
+    }).join(" | ");
 
     const total=m.values.reduce(
       (a,b)=>a+b,
@@ -3038,7 +3034,19 @@ function renderHistory(){
     `;
 
     const movementRows=(list,valuesTotal)=>list.map(movement=>{
-      const values=movement.values;
+      const hasInciem=Array.isArray(movement.inciemLabels)&&movement.inciemLabels.some(Boolean);
+      if(hasInciem){
+        const names=[...new Set(movement.inciemLabels.filter(Boolean))];
+        return names.map(name=>{
+          const values=headers.map(size=>movement.values.reduce((sum,value,index)=>
+            sum+(movement.inciemLabels[index]===name&&movement.labels[index]===size?value:0),0));
+          values.forEach((value,index)=>{valuesTotal[index]+=value;});
+          return `<tr><td>${esc(formatDate(movement.date))}</td><td>${esc(movement.type+" — "+name)}</td>
+            ${cells(values)}<td>${total(values).toLocaleString()}</td></tr>`;
+        }).join("");
+      }
+      const values=headers.map(size=>movement.values.reduce((sum,value,index)=>
+        sum+((movement.labels?.[index]||headers[index])===size?value:0),0));
       values.forEach((value,index)=>{valuesTotal[index]+=value;});
       return `<tr><td>${esc(formatDate(movement.date))}</td><td>${esc(movement.type)}</td>
         ${cells(values)}<td>${total(values).toLocaleString()}</td></tr>`;
