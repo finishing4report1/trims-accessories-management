@@ -318,6 +318,21 @@ td input{min-width:78px;padding:8px}
 .action-group{display:flex;gap:6px;flex-wrap:wrap}
 .action-group .btn{padding:7px 10px;font-size:12px}
 
+.reportTitle .report-meta{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.item-movement-table{width:100%;border-collapse:collapse}
+.item-movement-table .pdf-item-name{font-weight:800;text-align:center;vertical-align:middle;min-width:76px}
+.item-section-table.item-color-0 th,.item-section-table.item-color-0 .pdf-item-name{background:#e2f0dc;color:#245b35}
+.item-section-table.item-color-1 th,.item-section-table.item-color-1 .pdf-item-name{background:#fff0c5;color:#8a5a00}
+.item-section-table.item-color-2 th,.item-section-table.item-color-2 .pdf-item-name{background:#dce7f8;color:#254f91}
+.item-section-table.item-color-3 th,.item-section-table.item-color-3 .pdf-item-name{background:#eadff3;color:#70418b}
+.item-section-table.item-color-4 th,.item-section-table.item-color-4 .pdf-item-name{background:#d8eeee;color:#176b70}
+.item-section-table.item-color-0 tr.subtotal td{background:#eaf5e7}
+.item-section-table.item-color-1 tr.subtotal td{background:#fff3d4}
+.item-section-table.item-color-2 tr.subtotal td{background:#e9f0fc}
+.item-section-table.item-color-3 tr.subtotal td{background:#f2eafa}
+.item-section-table.item-color-4 tr.subtotal td{background:#e5f5f4}
+.item-section-table .balance-row td{background:#fff000!important;font-weight:800}
+.item-section-table .order-received-percent td{background:#f7d7d7!important;font-weight:800}
 </style>
 </head>
 
@@ -2871,36 +2886,23 @@ $("resetHistory").onclick=()=>{
 ============================================ */
 
 function renderHistory(){
-  const p=store.pos.find(
-    x=>x.id===selectedHistory
-  );
-
+  const p=store.pos.find(x=>x.id===selectedHistory);
   if(!p)return;
 
-  const total=values=>
-    values.reduce((a,b)=>a+b,0);
-
-  const cells=values=>
-    values.map(v=>
-      `<td>${Number(v).toLocaleString()}</td>`
-    ).join("");
-
+  const total=values=>values.reduce((a,b)=>a+b,0);
+  const cells=values=>values.map(v=>`<td>${Number(v).toLocaleString()}</td>`).join("");
   const selectedReportDate=dateFilterValue("hDate");
   let output=`
     <div class="reportTitle">
-    <h2>Trims & Accessories Item Movement Report</h2>
-    <b>Buyer:</b> ${esc(p.buyer)}
-    &nbsp;
-    <b>Style:</b> ${esc(p.style)}
-    &nbsp;
-    <b>Colour:</b> ${esc(p.colour)}
-    &nbsp;
-    <b>PO:</b> ${esc(p.po)}
-    <br>
-    <span class="muted">
-    Order Date: ${esc(formatDate(p.date))}
-    </span>
-    ${selectedReportDate?`<p><b>Quantity calculation date:</b> ${esc(formatDate(selectedReportDate))}</p>`:'<p><b>Quantity calculation:</b> All transaction dates</p>'}
+      <h2>Trims & Accessories Item Movement Report</h2>
+      <div class="report-meta">
+        <span><b>Buyer:</b> ${esc(p.buyer)}</span>
+        <span><b>Style:</b> ${esc(p.style)}</span>
+        <span><b>Colour:</b> ${esc(p.colour)}</span>
+        <span><b>PO:</b> ${esc(p.po)}</span>
+      </div>
+      <p class="muted">Order Date: ${esc(formatDate(p.date))}</p>
+      ${selectedReportDate?`<p><b>Quantity calculation date:</b> ${esc(formatDate(selectedReportDate))}</p>`:'<p><b>Quantity calculation:</b> All transaction dates</p>'}
     </div>
   `;
 
@@ -2909,30 +2911,14 @@ function renderHistory(){
     const orderValues=p.qty;
     output+=`
       <h2 style="margin-top:25px">Purchase Order Quantity</h2>
-      <p class="note">
-      No trims/accessories items have been added to this Purchase Order.
-      Showing the original order quantity below.
-      </p>
-      <div class="tablewrap">
-      <table>
-      <thead>
-      <tr>
-      <th>Date</th>
-      <th>Type</th>
-      ${orderHeaders.map(h=>`<th>${esc(h)}</th>`).join("")}
-      <th>Total</th>
-      </tr>
-      </thead>
-      <tbody>
-      <tr>
-      <td>${esc(formatDate(p.date))}</td>
-      <td><b>Order Quantity</b></td>
-      ${cells(orderValues)}
-      <td><b>${total(orderValues).toLocaleString()}</b></td>
-      </tr>
-      </tbody>
-      </table>
-      </div>
+      <p class="note">No trims/accessories items have been added to this Purchase Order. Showing the original order quantity below.</p>
+      <div class="tablewrap"><table><thead><tr>
+        <th>Date</th><th>Type</th>
+        ${orderHeaders.map(h=>`<th>${esc(h)}</th>`).join("")}<th>Total</th>
+      </tr></thead><tbody><tr>
+        <td>${esc(formatDate(p.date))}</td><td><b>Order Quantity</b></td>
+        ${cells(orderValues)}<td><b>${total(orderValues).toLocaleString()}</b></td>
+      </tr></tbody></table></div>
     `;
   }
 
@@ -2940,113 +2926,77 @@ function renderHistory(){
     const item=p.items[itemIndex];
     const itemColorClass=`item-color-${itemIndex%5}`;
     const selectedDate=dateFilterValue("hDate");
-    const moves=store.moves.filter(
-      m=>m.poId===p.id &&
-         m.item===item.name &&
-         (!selectedDate || m.date===selectedDate)
-    ).sort(
-      (a,b)=>a.date.localeCompare(b.date)
-    );
-
+    const moves=store.moves.filter(m=>
+      m.poId===p.id && m.item===item.name && (!selectedDate || m.date===selectedDate)
+    ).sort((a,b)=>a.date.localeCompare(b.date));
     const sizewise=item.mode==="size";
-
-    const headers=sizewise
-      ?p.sizes
-      :["Overall"];
-
-    const order=sizewise
-      ?p.qty
-      :[total(p.qty)];
-
+    const headers=sizewise?p.sizes:["Overall"];
+    const order=sizewise?p.qty:[total(p.qty)];
     const received=headers.map(()=>0);
     const delivered=headers.map(()=>0);
-
-    output+=`
-      <h2 class="item-section-title ${itemColorClass}" style="margin-top:25px">
-      Item: ${esc(item.name)}
-      </h2>
-      <div class="tablewrap item-section-table ${itemColorClass}">
-      <table>
-      <thead>
-      <tr>
-      <th>Date</th>
-      <th>Type</th>
-      ${headers.map(h=>
-        `<th>${esc(h)}</th>`
-      ).join("")}
-      <th>Total</th>
-      </tr>
-      </thead>
-      <tbody>
-      <tr>
-      <td>${esc(formatDate(p.date))}</td>
-      <td><b>Order Quantity</b></td>
-      ${cells(order)}
-      <td><b>${total(order).toLocaleString()}</b></td>
-      </tr>
-    `;
-
     const receivedMoves=moves.filter(m=>m.type==="Received");
     const deliveredMoves=moves.filter(m=>m.type==="Delivered");
+
+    const rowCount=5+moves.length;
+    output+=`
+      <div class="tablewrap item-section-table ${itemColorClass}">
+      <table class="item-movement-table"><thead><tr>
+        <th>Item</th><th>Date</th><th>Type</th>
+        ${headers.map(h=>`<th>${esc(h)}</th>`).join("")}<th>Total</th>
+      </tr></thead><tbody>
+      <tr class="order-row">
+        <td class="pdf-item-name" rowspan="${rowCount}">${esc(item.name)}</td>
+        <td>${esc(formatDate(p.date))}</td><td><b>Order Quantity</b></td>
+        ${cells(order)}<td><b>${total(order).toLocaleString()}</b></td>
+      </tr>
+    `;
 
     const movementRows=(list,valuesTotal)=>list.map(movement=>{
       const values=movement.values;
       values.forEach((value,index)=>{valuesTotal[index]+=value;});
-      return `
-        <tr>
-        <td>${esc(formatDate(movement.date))}</td>
-        <td>${esc(movement.type)}</td>
-        ${cells(values)}
-        <td>${total(values).toLocaleString()}</td>
-        </tr>
-      `;
+      return `<tr><td>${esc(formatDate(movement.date))}</td><td>${esc(movement.type)}</td>
+        ${cells(values)}<td>${total(values).toLocaleString()}</td></tr>`;
     }).join("");
 
-    const reportRow=(label,values)=>`
-      <tr class="subtotal">
-      <td></td>
-      <td>${label}</td>
-      ${cells(values)}
-      <td>${total(values).toLocaleString()}</td>
+    const reportRow=(label,values,extraClass="")=>`
+      <tr class="subtotal ${extraClass}">
+        <td></td><td>${label}</td>${cells(values)}<td>${total(values).toLocaleString()}</td>
       </tr>
     `;
 
-    // Show all Received transactions first, followed by their totals and balance.
     output+=movementRows(receivedMoves,received);
-
-    // Balance for Receive: positive = over received, negative = short.
     const balanceForReceive=received.map((v,i)=>v-order[i]);
-
     output+=reportRow("Total Received",received);
-    output+=reportRow("Balance for Receive (+ Over / - Short)",balanceForReceive);
+    output+=reportRow("Balance for Receive (+ Over / - Short)",balanceForReceive,"balance-row");
 
-    // Then show Delivered transactions, followed by their totals and balance.
+    const percentageValues=order.map((qty,index)=>qty>0?(received[index]/qty*100).toFixed(1)+"%":"—");
+    const orderTotal=total(order);
+    percentageValues.push(orderTotal>0?(total(received)/orderTotal*100).toFixed(1)+"%":"—");
+    output+=`<tr class="order-received-percent"><td></td><td>ORDER VS. RECEIVED (%)</td>
+      ${percentageValues.map(value=>`<td>${value}</td>`).join("")}</tr>`;
+
     output+=movementRows(deliveredMoves,delivered);
-
-    // Balance for Delivery: delivered quantity minus received quantity.
     const balanceForDelivery=delivered.map((v,i)=>v-received[i]);
-
     output+=reportRow("Total Delivered",delivered);
-    output+=reportRow("Balance for Delivery (+ Over / - Short)",balanceForDelivery);
-
+    output+=reportRow("Balance for Delivery (+ Over / - Short)",balanceForDelivery,"balance-row");
     output+="</tbody></table></div>";
   }
 
   output+=`
     <p class="muted">
-    Balance for Receive = Total Received - Order Quantity<br>
-    Balance for Delivery = Total Delivered - Total Received<br>
-    Positive balance (+) = Over; negative balance (-) = Short
+      Balance for Receive = Total Received - Order Quantity<br>
+      Balance for Delivery = Total Delivered - Total Received<br>
+      Positive balance (+) = Over; negative balance (-) = Short<br>
+      ORDER VS. RECEIVED (%) = (Total Received / Order Quantity) × 100
     </p>
     <p class="muted">
-    Note: Received and Delivered quantities are retrieved from Appwrite Cloud.
-    ${selectedReportDate?'Only transactions on the selected calculation date are included in the quantity totals.':'All transaction dates are included in the quantity totals.'}
+      Note: Received and Delivered quantities are retrieved from Appwrite Cloud.
+      ${selectedReportDate?'Only transactions on the selected calculation date are included in the quantity totals.':'All transaction dates are included in the quantity totals.'}
     </p>
   `;
 
   $("reportBody").innerHTML=output;
 }
-
 /* ============================================
    PDF
 ============================================ */
