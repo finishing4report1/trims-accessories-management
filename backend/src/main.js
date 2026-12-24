@@ -148,7 +148,7 @@ function createAdminClient(req) {
     process.env.APPWRITE_PROJECT_ID;
 
   const apiKey =
-    req.headers["x-appwrite-key"];
+    process.env.APPWRITE_API_KEY;
 
   if (
     !endpoint ||
@@ -1576,7 +1576,7 @@ export default async ({
 
         runtimeKeyAvailable:
           Boolean(
-            req.headers["x-appwrite-key"]
+            process.env.APPWRITE_API_KEY
           )
 
       });
