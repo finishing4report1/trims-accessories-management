@@ -3214,6 +3214,68 @@ function renderHistory(){
     const receivedMoves=moves.filter(m=>m.type==="Received");
     const deliveredMoves=moves.filter(m=>m.type==="Delivered");
 
+    if(p.inciemData?.enabled && Array.isArray(p.inciemData.items) && p.inciemData.items.length){
+      const headers=sizewise?p.sizes:["Overall"];
+      const inciemEntries=p.inciemData.items;
+      const inciemValues=(movement,name)=>{
+        if(!Array.isArray(movement.inciemLabels)||!movement.inciemLabels.some(Boolean)){
+          if(name!==inciemEntries[0]?.name)return headers.map(()=>0);
+          return headers.map((size,index)=>movement.values.reduce((sum,value,i)=>
+            sum+((movement.labels?.[i]||headers[i])===size?value:0),0));
+        }
+        return headers.map(size=>movement.values.reduce((sum,value,index)=>
+          sum+(movement.inciemLabels[index]===name&&((movement.labels?.[index]||headers[index])===size)?value:0),0));
+      };
+      const sumValues=values=>values.reduce((a,b)=>a+b,0);
+      const reportRow=(label,values,extraClass="")=>`
+        <tr class="subtotal ${extraClass}">
+          <td></td><td></td><td>${label}</td>${cells(values)}<td>${sumValues(values).toLocaleString()}</td>
+        </tr>
+      `;
+      output+=`<h2 class="item-section-title ${itemColorClass}">${esc(item.name)}</h2>
+        <div class="tablewrap item-section-table pdf-item-section ${itemColorClass}">
+        <table class="item-movement-table"><thead><tr>
+          <th>INCIEM</th><th>Date</th><th>Type</th>
+          ${headers.map(h=>`<th>${esc(h)}</th>`).join("")}<th>Total</th>
+        </tr></thead><tbody>`;
+      for(const inc of inciemEntries){
+        const incName=String(inc.name||"").trim();
+        if(!incName)continue;
+        const order=sizewise
+          ?headers.map(size=>{
+            const sourceIndex=(p.inciemData.sizes||p.sizes).findIndex(s=>String(s)===String(size));
+            return Number(inc.quantities?.[sourceIndex]??0)||0;
+          })
+          :[sumValues(inc.quantities||[])];
+        output+=`<tr class="order-row">
+          <td class="pdf-item-name">${esc(incName)}</td>
+          <td>${esc(formatDate(p.date))}</td><td><b>Order Quantity</b></td>
+          ${cells(order)}<td><b>${sumValues(order).toLocaleString()}</b></td>
+        </tr>`;
+        const addMovementRows=(list,totals)=>list.map(movement=>{
+          const values=inciemValues(movement,incName);
+          if(!values.some(value=>value!==0))return "";
+          values.forEach((value,index)=>totals[index]+=value);
+          return `<tr><td></td><td>${esc(formatDate(movement.date))}</td>
+            <td>${esc(movement.type)}</td>${cells(values)}<td>${sumValues(values).toLocaleString()}</td></tr>`;
+        }).join("");
+        const received= headers.map(()=>0);
+        const delivered=headers.map(()=>0);
+        output+=addMovementRows(receivedMoves,received);
+        output+=reportRow("Total Received",received);
+        output+=reportRow("Balance for Receive (+ / - )",received.map((v,i)=>v-order[i]),"balance-row");
+        const percentages=order.map((qty,index)=>qty>0?(received[index]/qty*100).toFixed(1)+"%":"—");
+        percentages.push(sumValues(order)>0?(sumValues(received)/sumValues(order)*100).toFixed(1)+"%":"—");
+        output+=`<tr class="order-received-percent"><td></td><td></td><td>ORDER VS. RECEIVED (%)</td>
+          ${percentages.map(value=>`<td>${value}</td>`).join("")}</tr>`;
+        output+=addMovementRows(deliveredMoves,delivered);
+        output+=reportRow("Total Delivered",delivered);
+        output+=reportRow("Balance for Delivery (+ Over / - Short)",delivered.map((v,i)=>v-received[i]),"balance-row");
+      }
+      output+="</tbody></table></div>";
+      continue;
+    }
+
     const expandedMovementRows=moves.reduce((sum,m)=>{
       const names=Array.isArray(m.inciemLabels)?[...new Set(m.inciemLabels.filter(Boolean))]:[];
       return sum+(names.length||1);
