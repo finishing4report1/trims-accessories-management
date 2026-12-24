@@ -1323,6 +1323,7 @@ let inciemSizes=Array(12).fill('');
 
 let editingMovementId=null;
 let movementEditLabels=null;
+let movementEditInciemLabels=null;
 let pendingDelete=null;
 function showDeleteWarning(message,action){
   if(currentRole!=="admin")return;
@@ -2494,39 +2495,28 @@ function renderMovementEditor(){
   }
 
   if(item.mode==="size"){
-    const movementLabels=Array.isArray(movementEditLabels)&&movementEditLabels.length
-      ?movementEditLabels
-      :activePo.sizes;
-    $("movementEditor").innerHTML=`
-      <div class="tablewrap">
-      <table>
-      <thead>
-      <tr>
-      <th>Size</th>
-      ${movementLabels.map(s=>
-        `<th>${esc(s)}</th>`
-      ).join("")}
-      <th>Total</th>
-      </tr>
-      </thead>
-      <tbody>
-      <tr>
-      <th>Quantity</th>
-      ${movementLabels.map((s,i)=>`
-        <td>
-        <input data-mqty="${i}"
-          data-size-label="${esc(s)}"
-          type="number"
-          min="0"
-          step="1">
-        </td>
-      `).join("")}
-      <td id="movementSum">0</td>
-      </tr>
-      </tbody>
-      </table>
-      </div>
-    `;
+    const isInciem=Boolean(activePo.inciemData?.enabled);
+    if(isInciem){
+      const incNames=Array.isArray(movementEditInciemLabels)&&movementEditInciemLabels.length
+        ?[...new Set(movementEditInciemLabels)]
+        :activePo.inciemData.items.map(x=>x.name);
+      const sizes=Array.isArray(movementEditLabels)&&movementEditLabels.length
+        ?[...new Set(movementEditLabels)]
+        :activePo.inciemData.sizes;
+      $("movementEditor").innerHTML='<div class="tablewrap"><table><thead><tr><th>INCIEM</th>'+sizes.map(s=>'<th>'+esc(s)+'</th>').join("")+'<th>Total</th></tr></thead><tbody>'+
+        incNames.map((name,r)=>'<tr><th>'+esc(name)+'</th>'+sizes.map(size=>'<td><input data-mqty="1" data-size-label="'+esc(size)+'" data-inciem-label="'+esc(name)+'" type="number" min="0" step="1" aria-label="'+esc(name+' '+size)+'"></td>').join("")+'<td class="subtotal" data-inc-total="'+r+'">0</td></tr>').join("")+
+        '</tbody></table></div>';
+    }else{
+      const movementLabels=Array.isArray(movementEditLabels)&&movementEditLabels.length
+        ?movementEditLabels
+        :activePo.sizes;
+      $("movementEditor").innerHTML=`
+        <div class="tablewrap"><table><thead><tr><th>Size</th>
+        ${movementLabels.map(s=>`<th>${esc(s)}</th>`).join("")}<th>Total</th></tr></thead>
+        <tbody><tr><th>Quantity</th>
+        ${movementLabels.map((s,i)=>`<td><input data-mqty="${i}" data-size-label="${esc(s)}" type="number" min="0" step="1"></td>`).join("")}
+        <td id="movementSum">0</td></tr></tbody></table></div>`;
+    }
   }else{
     $("movementEditor").innerHTML=`
       <div style="max-width:250px">
@@ -2550,9 +2540,13 @@ function renderMovementEditor(){
 }
 
 function movementValues(){
-  return [
-    ...document.querySelectorAll("[data-mqty]")
-  ].map(e=>number(e.value.trim()||0));
+  return [...document.querySelectorAll("[data-mqty]")].map(e=>number(e.value.trim()||0));
+}
+function movementLabels(){
+  return [...document.querySelectorAll("[data-mqty]")].map(e=>e.dataset.sizeLabel||"Overall");
+}
+function movementInciemLabels(){
+  return [...document.querySelectorAll("[data-mqty]")].map(e=>e.dataset.inciemLabel||"");
 }
 
 function movementTotal(){
@@ -2608,7 +2602,7 @@ async function loadCloudMovements(){
   try{
     const result=await callBackend("GET","/movements");
     if(!Array.isArray(result.movements)) throw new Error("Invalid movement response from backend.");
-    store.moves=result.movements.map(m=>({id:m.id,poId:m.poId,itemId:m.itemId,item:m.item,date:m.date,type:m.type,values:Array.isArray(m.values)?m.values:[],labels:Array.isArray(m.labels)?m.labels:[]}));
+    store.moves=result.movements.map(m=>({id:m.id,poId:m.poId,itemId:m.itemId,item:m.item,date:m.date,type:m.type,values:Array.isArray(m.values)?m.values:[],labels:Array.isArray(m.labels)?m.labels:[],inciemLabels:Array.isArray(m.inciemLabels)?m.inciemLabels:[]}));
     movementsReady=true;
     renderTransactions();
     searchHistory();
@@ -2637,14 +2631,13 @@ $("saveMovement").onclick=async()=>{
   $("saveMovement").disabled=true;
   showMessage("mMsg",editingMovementId?"Updating transaction in Appwrite Cloud...":"Saving transaction to Appwrite Cloud...");
   try{
-    const labels=item.mode==="size"
-      ?(Array.isArray(movementEditLabels)&&movementEditLabels.length?movementEditLabels:activePo.sizes)
-      :["Overall"];
+    const labels=movementLabels();
+    const inciemLabels=movementInciemLabels();
     const path=editingMovementId?"/movements/"+encodeURIComponent(editingMovementId):"/movements";
     const method=editingMovementId?"PUT":"POST";
     const payload=editingMovementId
-      ?{date:movement.date,type:movement.type,labels,values}
-      :{poId:activePo.id,itemId:item.id,date:movement.date,type:movement.type,values};
+      ?{date:movement.date,type:movement.type,labels,inciemLabels,values}
+      :{poId:activePo.id,itemId:item.id,date:movement.date,type:movement.type,labels,inciemLabels,values};
     const result=await callBackend(method,path,payload);
     editingMovementId=null;
     movementEditLabels=null;
@@ -2662,6 +2655,7 @@ $("saveMovement").onclick=async()=>{
 $("cancelMovementEdit").onclick=()=>{
   editingMovementId=null;
   movementEditLabels=null;
+  movementEditInciemLabels=null;
   $("saveMovement").textContent="Save to Appwrite Cloud";
   $("cancelMovementEdit").hidden=true;
   $("mDate").value="";
@@ -2686,9 +2680,8 @@ function startEditMovement(movementId){
   if(!item){alert("The linked item could not be found. No changes were made.");return;}
   editingMovementId=m.id;
   // Preserve transaction size labels if the PO structure was edited later.
-  movementEditLabels=Array.isArray(m.labels)&&m.labels.length
-    ?m.labels.slice()
-    :po.sizes.slice();
+  movementEditLabels=Array.isArray(m.labels)&&m.labels.length?m.labels.slice():po.sizes.slice();
+  movementEditInciemLabels=Array.isArray(m.inciemLabels)?m.inciemLabels.slice():[];
   $("mBuyer").value=po.buyer;
   refreshMovement();
   $("mStyle").value=po.style;
@@ -2706,17 +2699,16 @@ function startEditMovement(movementId){
   page("movement");
   // Restore quantities by their actual size labels, not only by array position.
   const savedLabels=Array.isArray(m.labels)?m.labels:[];
+  const savedInc=Array.isArray(m.inciemLabels)?m.inciemLabels:[];
   const savedValues=Array.isArray(m.values)?m.values:[];
-  const valuesByLabel=new Map();
+  const valuesByKey=new Map();
   savedLabels.forEach((label,i)=>{
-    const key=String(label??"").trim().toLocaleLowerCase();
-    if(key)valuesByLabel.set(key,savedValues[i]??0);
+    const key=(savedInc[i]||"").trim().toLocaleLowerCase()+"::"+String(label??"").trim().toLocaleLowerCase();
+    valuesByKey.set(key,savedValues[i]??0);
   });
   document.querySelectorAll("[data-mqty]").forEach((input,i)=>{
-    const key=String(input.dataset.sizeLabel??"").trim().toLocaleLowerCase();
-    const hasLabel=valuesByLabel.has(key);
-    const value=hasLabel?valuesByLabel.get(key):(savedValues[i]??0);
-    input.value=value??0;
+    const key=(input.dataset.inciemLabel||"").trim().toLocaleLowerCase()+"::"+String(input.dataset.sizeLabel??"").trim().toLocaleLowerCase();
+    input.value=valuesByKey.has(key)?valuesByKey.get(key):(savedValues[i]??0);
   });
   movementTotal();
   $("saveMovement").textContent="Update Transaction";
