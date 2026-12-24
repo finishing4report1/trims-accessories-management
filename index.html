@@ -1598,10 +1598,10 @@ $("registerButton").onclick=async()=>{
     return;
   }
 
-  if(password.length<12){
+  if(password.length<8){
     showMessage(
       "registerMessage",
-      "Password must contain at least 12 characters.",
+      "Password must contain at least 8 characters.",
       true
     );
     return;
@@ -1772,8 +1772,8 @@ $("resetPasswordButton").onclick=async()=>{
     showMessage("resetMessage","The recovery link is incomplete or invalid.",true);
     return;
   }
-  if(password.length<12){
-    showMessage("resetMessage","Password must contain at least 12 characters.",true);
+  if(password.length<8){
+    showMessage("resetMessage","Password must contain at least 8 characters.",true);
     return;
   }
   if(password!==confirm){
