@@ -368,10 +368,10 @@ td input{min-width:78px;padding:8px}
   #pdfPrintReport .inciem-report-table{table-layout:fixed!important;min-width:0!important;width:100%!important;border-collapse:collapse!important}
   #pdfPrintReport .inciem-report-table th,#pdfPrintReport .inciem-report-table td{font-size:6pt!important;line-height:1.1!important;padding:2px 1px!important;text-align:center!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;overflow-wrap:normal!important;word-break:normal!important}
   #pdfPrintReport .inciem-report-table th:nth-child(1),#pdfPrintReport .inciem-report-table td:nth-child(1){width:5%!important;max-width:5%!important;text-align:left!important;font-weight:700!important}
-  #pdfPrintReport .inciem-report-table th:nth-child(2),#pdfPrintReport .inciem-report-table td:nth-child(2){width:4%!important;max-width:4%!important;font-size:5.2pt!important}
-  #pdfPrintReport .inciem-report-table th:nth-child(3),#pdfPrintReport .inciem-report-table td:nth-child(3){width:4%!important;max-width:4%!important;font-size:5.2pt!important}
-  #pdfPrintReport .inciem-report-table th:nth-child(4),#pdfPrintReport .inciem-report-table td:nth-child(4){width:10%!important;max-width:10%!important;font-size:5.8pt!important}
-  #pdfPrintReport .inciem-report-table th:last-child,#pdfPrintReport .inciem-report-table td:last-child{width:2%!important;max-width:2%!important;font-size:5.5pt!important}
+  #pdfPrintReport .inciem-report-table th:nth-child(2),#pdfPrintReport .inciem-report-table td:nth-child(2){width:3%!important;max-width:3%!important;font-size:5pt!important}
+  #pdfPrintReport .inciem-report-table th:nth-child(3),#pdfPrintReport .inciem-report-table td:nth-child(3){width:6%!important;max-width:6%!important;font-size:5.2pt!important}
+  #pdfPrintReport .inciem-report-table th:nth-child(4),#pdfPrintReport .inciem-report-table td:nth-child(4){width:12%!important;max-width:12%!important;font-size:5.8pt!important}
+  #pdfPrintReport .inciem-report-table th:last-child,#pdfPrintReport .inciem-report-table td:last-child{width:5%!important;max-width:5%!important;font-size:5.5pt!important}
   #pdfPrintReport .inciem-report-table tr{break-inside:avoid!important}
   #pdfPrintReport th{background:#e8edf4!important;color:#243b57!important;font-weight:800!important}
   #pdfPrintReport .pdf-item-name{font-weight:800!important;font-size:8pt!important;min-width:0!important}
@@ -3408,6 +3408,18 @@ function preparePdfItemMovementLayout(){
     // INCIEM tables already contain the Item column and all six label columns.
     // Do not inject a second Item column or run the legacy column-index logic.
     if(table.classList.contains("inciem-report-table")){
+      // Apply the requested PDF-only column proportions. The on-screen report
+      // keeps its own widths; only this cloned print table is adjusted.
+      const cols=table.querySelectorAll("colgroup col");
+      if(cols.length>=6){
+        const sizeCount=cols.length-5;
+        const widths=[5,3,6,12];
+        widths.forEach((width,index)=>{cols[index].style.width=width+"%";});
+        for(let index=4;index<cols.length-1;index++){
+          cols[index].style.width=(69/sizeCount)+"%";
+        }
+        cols[cols.length-1].style.width="5%";
+      }
       if(body){
         [...body.rows].forEach(row=>{
           const typeLabel=row.cells[3]?.textContent.trim()||"";
