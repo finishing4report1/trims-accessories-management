@@ -416,6 +416,25 @@ function validatePurchaseOrder(data) {
     );
   }
 
+  let inciemData=null;
+  if(data.inciemData && data.inciemData.enabled===true){
+    const rawInc=data.inciemData;
+    if(!Array.isArray(rawInc.sizes)||rawInc.sizes.length<1||rawInc.sizes.length>12||!Array.isArray(rawInc.items)||rawInc.items.length<3||rawInc.items.length>6){
+      throw httpError(400,"INCIEM mode requires 1-12 sizes and 3-6 INCIEM rows.");
+    }
+    const incSizes=rawInc.sizes.map(clean);
+    if(incSizes.some(s=>!s||s.length>60)||new Set(incSizes.map(normalize)).size!==incSizes.length) throw httpError(400,"INCIEM size names are missing, too long or duplicated.");
+    const names=rawInc.items.map(row=>clean(row.name));
+    if(names.some(n=>!n||n.length>100)||new Set(names.map(normalize)).size!==names.length) throw httpError(400,"INCIEM names/codes are missing, too long or duplicated.");
+    const incItems=rawInc.items.map((row,index)=>{
+      if(!Array.isArray(row.quantities)||row.quantities.length!==incSizes.length||row.quantities.some(v=>!validQuantity(v))) throw httpError(400,"Invalid INCIEM quantities in row "+(index+1)+".");
+      return {name:names[index],quantities:row.quantities};
+    });
+    const aggregate=incSizes.map((size,index)=>({size,quantity:incItems.reduce((sum,row)=>sum+row.quantities[index],0),position:index+1}));
+    sizes.splice(0,sizes.length,...aggregate);
+    inciemData={enabled:true,sizes:incSizes,items:incItems};
+  }
+
   const total = sizes.reduce(
     (sum, row) => sum + row.quantity,
     0
@@ -490,6 +509,7 @@ function validatePurchaseOrder(data) {
     date,
     sizes,
     items,
+    inciemData,
     total
   };
 }
@@ -679,6 +699,7 @@ async function getPurchaseOrders(req, res) {
       po: order.po,
 
       total: order.orderTotal,
+      inciemData: (()=>{try{return order.inciemData?JSON.parse(order.inciemData):null;}catch{return null;}})(),
 
       createdBy: order.createdBy,
 
@@ -769,6 +790,7 @@ async function createPurchaseOrder(
           toDateTime(data.date),
 
         orderTotal: data.total,
+        inciemData: data.inciemData ? JSON.stringify(data.inciemData) : "",
 
         createdBy: user.id,
 
@@ -949,7 +971,7 @@ async function updatePurchaseOrder(req,res,orderId,errorLog) {
   if(await checkDuplicate(db,data,orderId)) throw httpError(409,"Another Purchase Order already uses this Buyer + Style + Colour + PO.");
   const related=await getOrderRows(db,orderId);
   const movements=await listAllRows(db,TABLES.movements,[Query.equal("poId",orderId)]);
-  const before={order:{buyer:existing.buyer,style:existing.style,colour:existing.colour,po:existing.po,orderDate:existing.orderDate,orderTotal:existing.orderTotal},sizes:related.sizes.map(x=>({size:x.sizeLabel,quantity:x.sizeOrder,position:x.sizePosition})),items:related.items.filter(x=>x.isActive!==false).map(x=>({name:x.itemName,mode:x.itemMode}))};
+  const before={order:{buyer:existing.buyer,style:existing.style,colour:existing.colour,po:existing.po,orderDate:existing.orderDate,orderTotal:existing.orderTotal},sizes:related.sizes.map(x=>({size:x.sizeLabel,quantity:x.sizeOrder,position:x.sizePosition})),items:related.items.filter(x=>x.isActive!==false).map(x=>({name:x.itemName,mode:x.itemMode})),inciemData:existing.inciemData||null};
   const created=[];
   try {
     // Reconcile size rows in place. Reusing matching rows avoids unique-index
@@ -1019,8 +1041,8 @@ async function updatePurchaseOrder(req,res,orderId,errorLog) {
     for(const {row} of reusable){
       if(row.isActive===false) await db.updateRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id,data:{isActive:true}});
     }
-    await db.updateRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId,data:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total,updatedAt:new Date().toISOString()}});
-    await saveEditHistory(db,"purchase_orders",orderId,user.id,before,{order:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total},sizes:data.sizes,items:requestedItems});
+    await db.updateRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId,data:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total,inciemData:data.inciemData?JSON.stringify(data.inciemData):"",updatedAt:new Date().toISOString()}});
+    await saveEditHistory(db,"purchase_orders",orderId,user.id,before,{order:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total},sizes:data.sizes,items:requestedItems,inciemData:data.inciemData});
     // Delete removed size rows only after the replacement structure and header
     // have been saved successfully.
     for(const row of related.sizes){
@@ -1203,20 +1225,23 @@ async function getMovements(req, res) {
     const po = orderById.get(m.poId);
     const poSizes = sizesByPo.get(m.poId) || [];
     const detailRows = detailsByMovement.get(m.$id) || [];
-    const bySize = new Map(detailRows.map(d => [d.sizeLabel, d.quantity]));
-    // The detail rows are the immutable size-label snapshot for this transaction.
-    // Fall back to the current PO structure only for legacy movements without details.
+    // Each detail row is an immutable snapshot. INCIEM transactions can repeat
+    // a size label for different INCIEM rows, so preserve rows rather than keying by size alone.
     const labels = detailRows.length
       ? detailRows.map(d=>d.sizeLabel)
       : (item?.itemMode === "size" ? poSizes.map(x=>x.sizeLabel) : ["Overall"]);
+    const inciemLabels = detailRows.length
+      ? detailRows.map(d=>d.inciemLabel||"")
+      : labels.map(()=> "");
     return {
       id: m.$id, poId: m.poId, itemId: m.itemId,
       item: m.itemNameSnapshot || item?.itemName || "Unknown item",
       date: m.reportDate?.slice(0,10) || "",
       type: m.movementType,
       totalQty: m.totalQty,
-      values: labels.map(label => bySize.get(label) || 0),
+      values: detailRows.length ? detailRows.map(d=>d.quantity||0) : labels.map(()=>0),
       labels,
+      inciemLabels,
       buyer: po?.buyer || "", style: po?.style || "",
       colour: po?.colour || "", po: po?.po || ""
     };
@@ -1245,15 +1270,18 @@ async function updateMovement(req,res,movementId) {
   const ordered = details.slice().sort((a,b)=>a.sizeLabel.localeCompare(b.sizeLabel));
   // Match values against the same size-label order sent by the UI.
   const labels = Array.isArray(data.labels) ? data.labels.map(clean) : [];
-  if (labels.length !== values.length || new Set(labels).size !== labels.length) {
-    throw httpError(400,"The size labels are missing or invalid. Reload Report History and try again.");
+  const inciemLabels = Array.isArray(data.inciemLabels) ? data.inciemLabels.map(clean) : labels.map(()=>"");
+  if (labels.length !== values.length || inciemLabels.length !== values.length) {
+    throw httpError(400,"The size/INCIEM labels are missing. Reload Report History and try again.");
   }
-  const detailByLabel = new Map(details.map(d=>[d.sizeLabel,d]));
-  if (labels.some(label=>!detailByLabel.has(label))) {
-    throw httpError(409,"The saved size structure has changed. No changes were made.");
+  const composite = (label,inc)=>String(inc||"")+"::"+String(label||"");
+  const detailByKey = new Map(details.map(d=>[composite(d.sizeLabel,d.inciemLabel||""),d]));
+  const keys=labels.map((label,i)=>composite(label,inciemLabels[i]));
+  if (new Set(keys).size!==keys.length || keys.some(key=>!detailByKey.has(key))) {
+    throw httpError(409,"The saved size/INCIEM structure has changed. No changes were made.");
   }
   for (let i=0;i<labels.length;i++) {
-    await db.updateRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:detailByLabel.get(labels[i]).$id,data:{quantity:values[i]}});
+    await db.updateRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:detailByKey.get(keys[i]).$id,data:{quantity:values[i]}});
   }
   const totalQty = values.reduce((sum,value)=>sum+value,0);
   await db.updateRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:movementId,data:{
@@ -1303,7 +1331,22 @@ async function createMovement(req, res) {
   if (item.poId !== poId) throw httpError(400, "Selected item does not belong to this Purchase Order.");
   const poSizes = await listAllRows(db,TABLES.sizes,[Query.equal("poId",poId)]);
   poSizes.sort((a,b)=>a.sizePosition-b.sizePosition);
-  const labels = item.itemMode === "size" ? poSizes.map(x=>x.sizeLabel) : ["Overall"];
+  let labels = item.itemMode === "size" ? poSizes.map(x=>x.sizeLabel) : ["Overall"];
+  let inciemLabels = labels.map(()=>"");
+  if(item.itemMode==="size" && data.inciemLabels!==undefined){
+    const inc=(()=>{try{return po.inciemData?JSON.parse(po.inciemData):null;}catch{return null;}})();
+    if(inc?.enabled){
+      const names=inc.items.map(x=>x.name);
+      const expected=names.length*inc.sizes.length;
+      if(!Array.isArray(data.labels)||!Array.isArray(data.inciemLabels)||values.length!==expected||data.labels.length!==expected||data.inciemLabels.length!==expected){
+        throw httpError(400,"Quantity fields do not match the saved INCIEM and size structure.");
+      }
+      labels=data.labels.map(clean);inciemLabels=data.inciemLabels.map(clean);
+      const allowed=new Set(names.flatMap(name=>inc.sizes.map(size=>name+"::"+size)));
+      const keys=labels.map((label,i)=>inciemLabels[i]+"::"+label);
+      if(keys.some(key=>!allowed.has(key))||new Set(keys).size!==expected) throw httpError(400,"Invalid or duplicate INCIEM/size combination.");
+    }
+  }
   if (values.length !== labels.length) throw httpError(400, "Quantity fields do not match the saved item size structure. Reload the page and try again.");
   const totalQty = values.reduce((a,b)=>a+b,0);
   // Multiple transactions for the same PO, item, date and type are allowed.
@@ -1316,7 +1359,7 @@ async function createMovement(req, res) {
     }});
     for (let i=0;i<labels.length;i++) {
       await db.createRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:ID.unique(),data:{
-        movementId:movement.$id,sizeLabel:labels[i],quantity:values[i]
+        movementId:movement.$id,sizeLabel:labels[i],inciemLabel:inciemLabels[i]||"",quantity:values[i]
       }});
     }
   } catch (err) {
