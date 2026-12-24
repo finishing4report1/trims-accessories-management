@@ -214,6 +214,14 @@ td input{min-width:78px;padding:8px}
 .inciem-table input{width:82px;min-width:70px}
 .inciem-name{width:145px!important;min-width:125px!important}
 .inciem-total{text-align:center;font-weight:800;background:#edf3ff}
+/* Calculated INCIEM report: compact label columns, aligned size columns. */
+.inciem-report-table{min-width:1050px;table-layout:fixed}
+.inciem-report-table th,.inciem-report-table td{white-space:nowrap;text-align:center;vertical-align:middle}
+.inciem-report-table th:nth-child(1),.inciem-report-table td:nth-child(1){width:13%;text-align:left}
+.inciem-report-table th:nth-child(2),.inciem-report-table td:nth-child(2){width:10%}
+.inciem-report-table th:nth-child(3),.inciem-report-table td:nth-child(3){width:17%}
+.inciem-report-table td:first-child{font-weight:700}
+.inciem-report-table .subtotal td:nth-child(3){font-weight:800}
 .inciem-table tfoot th,.inciem-table tfoot td{background:#102f63;color:#fff;font-weight:800}
 #inciemEntry[hidden],#normalSizeEntry[hidden]{display:none}
 
@@ -354,6 +362,12 @@ td input{min-width:78px;padding:8px}
   #pdfPrintReport th:first-child,#pdfPrintReport td:first-child{width:6%!important}
   #pdfPrintReport th:nth-child(2),#pdfPrintReport td:nth-child(2){width:10%!important}
   #pdfPrintReport th:nth-child(3),#pdfPrintReport td:nth-child(3){width:16%!important}
+  /* INCIEM PDF: keep label columns compact and reserve width for size columns. */
+  #pdfPrintReport .inciem-report-table{table-layout:fixed!important;min-width:0!important;width:100%!important}
+  #pdfPrintReport .inciem-report-table th:first-child,#pdfPrintReport .inciem-report-table td:first-child{width:13%!important;text-align:left!important}
+  #pdfPrintReport .inciem-report-table th:nth-child(2),#pdfPrintReport .inciem-report-table td:nth-child(2){width:10%!important}
+  #pdfPrintReport .inciem-report-table th:nth-child(3),#pdfPrintReport .inciem-report-table td:nth-child(3){width:17%!important}
+  #pdfPrintReport .inciem-report-table th,#pdfPrintReport .inciem-report-table td{font-size:7pt!important;padding:2px 1px!important;text-align:center!important;white-space:nowrap!important}
   #pdfPrintReport th{background:#e8edf4!important;color:#243b57!important;font-weight:800!important}
   #pdfPrintReport .pdf-item-name{font-weight:800!important;font-size:8pt!important;min-width:0!important}
   #pdfPrintReport .order-received-percent td{background:#f7d7d7!important;color:#222!important;font-weight:800!important}
@@ -3234,7 +3248,7 @@ function renderHistory(){
       `;
       output+=`<h2 class="item-section-title ${itemColorClass}">${esc(item.name)}</h2>
         <div class="tablewrap item-section-table pdf-item-section ${itemColorClass}">
-        <table class="item-movement-table"><thead><tr>
+        <table class="item-movement-table inciem-report-table"><thead><tr>
           <th>INCIEM</th><th>Date</th><th>Type</th>
           ${headers.map(h=>`<th>${esc(h)}</th>`).join("")}<th>Total</th>
         </tr></thead><tbody>`;
@@ -3263,10 +3277,10 @@ function renderHistory(){
         const delivered=headers.map(()=>0);
         output+=addMovementRows(receivedMoves,received);
         output+=reportRow("Total Received",received);
-        output+=reportRow("Balance for Receive (+ / - )",received.map((v,i)=>v-order[i]),"balance-row");
+        output+=reportRow("Receive Balance (+ / -)",received.map((v,i)=>v-order[i]),"balance-row");
         const percentages=order.map((qty,index)=>qty>0?(received[index]/qty*100).toFixed(1)+"%":"—");
         percentages.push(sumValues(order)>0?(sumValues(received)/sumValues(order)*100).toFixed(1)+"%":"—");
-        output+=`<tr class="order-received-percent"><td></td><td></td><td>ORDER VS. RECEIVED (%)</td>
+        output+=`<tr class="order-received-percent"><td></td><td></td><td>Order vs Received (%)</td>
           ${percentages.map(value=>`<td>${value}</td>`).join("")}</tr>`;
         output+=addMovementRows(deliveredMoves,delivered);
         output+=reportRow("Total Delivered",delivered);
@@ -3430,6 +3444,13 @@ function preparePdfItemMovementLayout(){
   clone.querySelectorAll(".item-movement-table").forEach(table=>{
     const body=table.querySelector("tbody");
     if(!body) return;
+    if(table.classList.contains("inciem-report-table")){
+      [...body.rows].forEach(row=>{
+        const label=row.cells[2]?.textContent.trim()||"";
+        if(/^Total Delivered$/i.test(label)||/^Balance for Delivery/i.test(label))row.remove();
+      });
+      return;
+    }
     const rows=[...body.rows];
     const hasDelivered=rows.some(row=>/^Delivered$/i.test(row.cells[1]?.textContent.trim()||""));
     if(!hasDelivered){
