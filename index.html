@@ -430,106 +430,6 @@ td input{min-width:78px;padding:8px}
 .item-section-table .balance-row td{background:#fff000!important;font-weight:800}
 .item-section-table .order-received-percent td{background:#f7d7d7!important;font-weight:800}
 
-/* Modern responsive Received / Delivered workspace */
-:root{
-  --ui-ink:#183153;
-  --ui-muted:#64748b;
-  --ui-line:#dbe5f1;
-  --ui-blue:#2457a6;
-  --ui-blue-soft:#edf4ff;
-  --ui-surface:#ffffff;
-}
-#movement h1,#history h1{color:var(--ui-ink);letter-spacing:-.025em}
-#movement>.warning,#history>.warning{
-  border:1px solid #c9dcfa;
-  background:linear-gradient(110deg,#eff6ff,#f8fbff);
-  color:#294c7a;border-radius:14px;padding:15px 18px;
-  box-shadow:0 3px 12px rgba(27,64,117,.05)
-}
-#movement>.panel,#history>.panel{
-  border:1px solid var(--ui-line);border-radius:18px;
-  box-shadow:0 8px 26px rgba(24,49,83,.07);
-  background:var(--ui-surface);padding:clamp(15px,2.2vw,26px)
-}
-#movement h2{color:var(--ui-ink);margin-top:0}
-#movement label,#history label{
-  display:block;color:#405675;font-weight:700;font-size:13px;
-  margin:0 0 8px;letter-spacing:.01em
-}
-#movement input,#movement select,#history input,#history select{
-  width:100%;min-width:0;min-height:48px;
-  border:1px solid #cbd8e8;border-radius:11px;
-  background:#fbfdff;color:#172b47;padding:11px 13px;
-  font:inherit;font-size:15px;box-shadow:0 1px 2px rgba(16,42,78,.03);
-  transition:border-color .16s,box-shadow .16s,background .16s
-}
-#movement input:focus,#movement select:focus,#history input:focus,#history select:focus{
-  outline:none;border-color:#3975cf;background:#fff;
-  box-shadow:0 0 0 3px rgba(57,117,207,.15)
-}
-#movement input[readonly]{background:#f1f5fa;color:#52657e}
-#movement input[type=date],#history input[type=date]{
-  color-scheme:light;accent-color:var(--ui-blue);font-variant-numeric:tabular-nums
-}
-#movement .grid4,#history .grid4{
-  grid-template-columns:repeat(4,minmax(0,1fr));gap:16px
-}
-#movement .grid4>div,#history .grid4>div{min-width:0}
-#movement .row.no-print{gap:10px;flex-wrap:wrap;margin-top:18px}
-#movement .btn,#history .btn{min-height:44px;border-radius:10px;padding:10px 17px;font-weight:700}
-#movement .btn:not(.light):not(.danger),#history .btn:not(.light):not(.danger){
-  background:linear-gradient(135deg,#2457a6,#3479cf);box-shadow:0 4px 10px rgba(36,87,166,.16)
-}
-#movement .btn.light,#history .btn.light{background:#f1f6fd;color:#2457a6;border:1px solid #cbdcf3}
-#movement #movementEditor .tablewrap,#history .tablewrap{
-  overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;
-  border:1px solid var(--ui-line);border-radius:12px;background:#fff
-}
-#movement #movementEditor table,#history table{
-  border-collapse:separate;border-spacing:0;width:100%;font-size:13px
-}
-#movement #movementEditor th,#movement #movementEditor td,#history th,#history td{
-  padding:12px 13px;border:0;border-bottom:1px solid #e8eef6;
-  border-right:1px solid #edf1f7;white-space:nowrap;vertical-align:middle
-}
-#movement #movementEditor th,#history thead th{
-  background:#edf4ff;color:#294b78;font-weight:800;
-  position:sticky;top:0;z-index:1
-}
-#movement #movementEditor tr:last-child td,#history tbody tr:last-child td{border-bottom:0}
-#history tbody tr:nth-child(even){background:#f8fbff}
-#history tbody tr:hover{background:#edf5ff}
-#history td:nth-child(8){white-space:normal;min-width:210px;max-width:360px;line-height:1.65}
-#history td:last-child{min-width:132px}
-#history .action-group{display:flex;gap:7px;flex-wrap:wrap}
-#history .action-group .btn{padding:7px 11px;min-height:36px}
-#movement #mTotal{
-  display:inline-block;margin-left:5px;padding:5px 11px;
-  border-radius:9px;background:#eaf3ff;color:#1e4e91;font-size:19px
-}
-@media(max-width:1000px){
-  #movement .grid4,#history .grid4{grid-template-columns:repeat(2,minmax(0,1fr))}
-}
-@media(max-width:680px){
-  #movement .grid4,#history .grid4{grid-template-columns:minmax(0,1fr);gap:13px}
-  #movement>.panel,#history>.panel{padding:14px;border-radius:15px}
-  #movement input,#movement select,#history input,#history select{min-height:50px;font-size:16px}
-  #movement .row.no-print{display:grid;grid-template-columns:1fr}
-  #movement .row.no-print .btn{width:100%}
-  #history .tablewrap{margin-left:-1px;margin-right:-1px;max-width:100%}
-  #history table{width:max-content;min-width:100%;font-size:12px}
-  #history th,#history td{padding:11px 10px}
-  #history td:nth-child(8){min-width:220px;max-width:260px}
-  #history .action-group{flex-direction:column}
-  #history .action-group .btn{width:100%}
-  #movement #movementEditor table{width:max-content;min-width:100%}
-  #movement #movementEditor th,#movement #movementEditor td{padding:10px}
-}
-@media(min-width:681px){
-  #movement>.panel,#history>.panel{margin-top:18px}
-  #history .grid4{align-items:end}
-}
-
 </style>
 </head>
 
@@ -1004,18 +904,18 @@ Cloud-saved Received & Delivered transactions appear here.
 <div>
 <label for="txSearch">Search</label>
 <input id="txSearch"
-placeholder="Search buyer, style, colour, PO or item" aria-label="Search transactions by buyer, style, colour, PO or item">
+placeholder="Buyer / Style / PO / Item">
 </div>
 
 <div>
-<label for="txPo">Filter by available PO</label>
+<label for="txPo">Select Available PO</label>
 <select id="txPo">
 <option value="">All Available POs</option>
 </select>
 </div>
 
 <div>
-<label for="txType">Transaction type</label>
+<label for="txType">Transaction Type</label>
 <select id="txType">
 <option value="">All</option>
 <option>Received</option>
