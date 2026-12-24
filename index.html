@@ -3020,7 +3020,11 @@ function renderHistory(){
     const receivedMoves=moves.filter(m=>m.type==="Received");
     const deliveredMoves=moves.filter(m=>m.type==="Delivered");
 
-    const rowCount=6+moves.length;
+    const expandedMovementRows=moves.reduce((sum,m)=>{
+      const names=Array.isArray(m.inciemLabels)?[...new Set(m.inciemLabels.filter(Boolean))]:[];
+      return sum+(names.length||1);
+    },0);
+    const rowCount=6+expandedMovementRows;
     output+=`
       <div class="tablewrap item-section-table pdf-item-section ${itemColorClass}">
       <table class="item-movement-table"><thead><tr>
