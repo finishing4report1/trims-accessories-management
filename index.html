@@ -365,12 +365,15 @@ td input{min-width:78px;padding:8px}
   #pdfPrintReport th:nth-child(2),#pdfPrintReport td:nth-child(2){width:10%!important}
   #pdfPrintReport th:nth-child(3),#pdfPrintReport td:nth-child(3){width:16%!important}
   /* INCIEM PDF: keep label columns compact and reserve width for size columns. */
-  #pdfPrintReport .inciem-report-table{table-layout:fixed!important;min-width:0!important;width:100%!important}
-  #pdfPrintReport .inciem-report-table col{width:auto}
-  #pdfPrintReport .inciem-report-table th,#pdfPrintReport .inciem-report-table td{font-size:7pt!important;padding:2px 1px!important;text-align:center!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important}
-  #pdfPrintReport .inciem-report-table th:first-child,#pdfPrintReport .inciem-report-table td:first-child{text-align:left!important;font-weight:700!important}
-  #pdfPrintReport .inciem-report-table th:nth-child(2),#pdfPrintReport .inciem-report-table td:nth-child(2){font-size:6.5pt!important}
-  #pdfPrintReport .inciem-report-table th:nth-child(3),#pdfPrintReport .inciem-report-table td:nth-child(3){font-size:6.5pt!important}
+  #pdfPrintReport .inciem-report-table{table-layout:fixed!important;min-width:0!important;width:100%!important;border-collapse:collapse!important}
+  #pdfPrintReport .inciem-report-table col{width:initial!important}
+  #pdfPrintReport .inciem-report-table th,#pdfPrintReport .inciem-report-table td{font-size:6pt!important;line-height:1.1!important;padding:2px 1px!important;text-align:center!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;overflow-wrap:normal!important;word-break:normal!important}
+  #pdfPrintReport .inciem-report-table th:nth-child(1),#pdfPrintReport .inciem-report-table td:nth-child(1){width:5%!important;max-width:5%!important;text-align:left!important;font-weight:700!important}
+  #pdfPrintReport .inciem-report-table th:nth-child(2),#pdfPrintReport .inciem-report-table td:nth-child(2){width:4%!important;max-width:4%!important;font-size:5.2pt!important}
+  #pdfPrintReport .inciem-report-table th:nth-child(3),#pdfPrintReport .inciem-report-table td:nth-child(3){width:4%!important;max-width:4%!important;font-size:5.2pt!important}
+  #pdfPrintReport .inciem-report-table th:nth-child(4),#pdfPrintReport .inciem-report-table td:nth-child(4){width:10%!important;max-width:10%!important;font-size:5.8pt!important}
+  #pdfPrintReport .inciem-report-table th:last-child,#pdfPrintReport .inciem-report-table td:last-child{width:2%!important;max-width:2%!important;font-size:5.5pt!important}
+  #pdfPrintReport .inciem-report-table tr{break-inside:avoid!important}
   #pdfPrintReport th{background:#e8edf4!important;color:#243b57!important;font-weight:800!important}
   #pdfPrintReport .pdf-item-name{font-weight:800!important;font-size:8pt!important;min-width:0!important}
   #pdfPrintReport .order-received-percent td{background:#f7d7d7!important;color:#222!important;font-weight:800!important}
@@ -3401,6 +3404,24 @@ function preparePdfItemMovementLayout(){
     wrapper.classList.add("pdf-item-section");
     if(colorClass) wrapper.classList.add(colorClass);
 
+    const body=table.querySelector("tbody");
+
+    // INCIEM tables already contain the Item column and all six label columns.
+    // Do not inject a second Item column or run the legacy column-index logic.
+    if(table.classList.contains("inciem-report-table")){
+      if(body){
+        [...body.rows].forEach(row=>{
+          const typeLabel=row.cells[3]?.textContent.trim()||"";
+          if(/^Total Delivered$/i.test(typeLabel) ||
+             /^Balance for Delivery/i.test(typeLabel)){
+            row.remove();
+          }
+        });
+      }
+      heading.remove();
+      return;
+    }
+
     const headRow=table.querySelector("thead tr");
     if(headRow){
       const itemHead=document.createElement("th");
@@ -3408,7 +3429,6 @@ function preparePdfItemMovementLayout(){
       headRow.insertBefore(itemHead,headRow.firstElementChild);
     }
 
-    const body=table.querySelector("tbody");
     if(body){
       const rows=[...body.rows];
       const orderRow=rows.find(row=>/Order Quantity/i.test(row.cells[1]?.textContent||""));
@@ -3450,16 +3470,9 @@ function preparePdfItemMovementLayout(){
     heading.remove();
   });
 
-  clone.querySelectorAll(".item-movement-table").forEach(table=>{
+  clone.querySelectorAll(".item-movement-table:not(.inciem-report-table)").forEach(table=>{
     const body=table.querySelector("tbody");
     if(!body) return;
-    if(table.classList.contains("inciem-report-table")){
-      [...body.rows].forEach(row=>{
-        const label=row.cells[2]?.textContent.trim()||"";
-        if(/^Total Delivered$/i.test(label)||/^Balance for Delivery/i.test(label))row.remove();
-      });
-      return;
-    }
     const rows=[...body.rows];
     const hasDelivered=rows.some(row=>/^Delivered$/i.test(row.cells[1]?.textContent.trim()||""));
     if(!hasDelivered){
