@@ -214,13 +214,10 @@ td input{min-width:78px;padding:8px}
 .inciem-table input{width:82px;min-width:70px}
 .inciem-name{width:145px!important;min-width:125px!important}
 .inciem-total{text-align:center;font-weight:800;background:#edf3ff}
-/* Calculated INCIEM report: compact label columns, aligned size columns. */
-.inciem-report-table{min-width:1050px;table-layout:fixed}
-.inciem-report-table th,.inciem-report-table td{white-space:nowrap;text-align:center;vertical-align:middle}
-.inciem-report-table th:nth-child(1),.inciem-report-table td:nth-child(1){width:13%;text-align:left}
-.inciem-report-table th:nth-child(2),.inciem-report-table td:nth-child(2){width:10%}
-.inciem-report-table th:nth-child(3),.inciem-report-table td:nth-child(3){width:17%}
-.inciem-report-table td:first-child{font-weight:700}
+/* Calculated INCIEM report: fixed column grid keeps labels and every size column aligned. */
+.inciem-report-table{width:100%;min-width:1050px;table-layout:fixed}
+.inciem-report-table th,.inciem-report-table td{white-space:nowrap;text-align:center;vertical-align:middle;box-sizing:border-box}
+.inciem-report-table td:first-child{font-weight:700;overflow:hidden;text-overflow:ellipsis}
 .inciem-report-table .subtotal td:nth-child(3){font-weight:800}
 .inciem-table tfoot th,.inciem-table tfoot td{background:#102f63;color:#fff;font-weight:800}
 #inciemEntry[hidden],#normalSizeEntry[hidden]{display:none}
@@ -302,6 +299,11 @@ td input{min-width:78px;padding:8px}
   #reportBody .item-movement-table td:last-child{min-width:78px;width:78px}
   #reportBody .item-movement-table th:nth-child(n+4):not(:last-child),
   #reportBody .item-movement-table td:nth-child(n+4):not(:last-child){min-width:64px;width:64px}
+  #reportBody .inciem-report-table{table-layout:fixed;width:1050px;min-width:1050px}
+  #reportBody .inciem-report-table th:first-child,#reportBody .inciem-report-table td:first-child{min-width:0!important;width:auto!important;max-width:168px}
+  #reportBody .inciem-report-table th:nth-child(2),#reportBody .inciem-report-table td:nth-child(2){min-width:0!important;width:auto!important}
+  #reportBody .inciem-report-table th:nth-child(3),#reportBody .inciem-report-table td:nth-child(3){min-width:0!important;width:auto!important}
+  #reportBody .inciem-report-table th:nth-child(n+4),#reportBody .inciem-report-table td:nth-child(n+4){min-width:0!important;width:auto!important}
   #reportBody .item-movement-table .pdf-item-name{
     white-space:normal;
     overflow-wrap:anywhere;
@@ -364,10 +366,11 @@ td input{min-width:78px;padding:8px}
   #pdfPrintReport th:nth-child(3),#pdfPrintReport td:nth-child(3){width:16%!important}
   /* INCIEM PDF: keep label columns compact and reserve width for size columns. */
   #pdfPrintReport .inciem-report-table{table-layout:fixed!important;min-width:0!important;width:100%!important}
-  #pdfPrintReport .inciem-report-table th:first-child,#pdfPrintReport .inciem-report-table td:first-child{width:13%!important;text-align:left!important}
-  #pdfPrintReport .inciem-report-table th:nth-child(2),#pdfPrintReport .inciem-report-table td:nth-child(2){width:10%!important}
-  #pdfPrintReport .inciem-report-table th:nth-child(3),#pdfPrintReport .inciem-report-table td:nth-child(3){width:17%!important}
-  #pdfPrintReport .inciem-report-table th,#pdfPrintReport .inciem-report-table td{font-size:7pt!important;padding:2px 1px!important;text-align:center!important;white-space:nowrap!important}
+  #pdfPrintReport .inciem-report-table col{width:auto}
+  #pdfPrintReport .inciem-report-table th,#pdfPrintReport .inciem-report-table td{font-size:7pt!important;padding:2px 1px!important;text-align:center!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important}
+  #pdfPrintReport .inciem-report-table th:first-child,#pdfPrintReport .inciem-report-table td:first-child{text-align:left!important;font-weight:700!important}
+  #pdfPrintReport .inciem-report-table th:nth-child(2),#pdfPrintReport .inciem-report-table td:nth-child(2){font-size:6.5pt!important}
+  #pdfPrintReport .inciem-report-table th:nth-child(3),#pdfPrintReport .inciem-report-table td:nth-child(3){font-size:6.5pt!important}
   #pdfPrintReport th{background:#e8edf4!important;color:#243b57!important;font-weight:800!important}
   #pdfPrintReport .pdf-item-name{font-weight:800!important;font-size:8pt!important;min-width:0!important}
   #pdfPrintReport .order-received-percent td{background:#f7d7d7!important;color:#222!important;font-weight:800!important}
@@ -3246,9 +3249,15 @@ function renderHistory(){
           <td></td><td></td><td>${label}</td>${cells(values)}<td>${sumValues(values).toLocaleString()}</td>
         </tr>
       `;
+      const inciemSizeColWidth=(51/headers.length).toFixed(3);
+      const inciemColGroup=`<colgroup>
+        <col style="width:16%"><col style="width:10%"><col style="width:17%">
+        ${headers.map(()=>`<col style="width:${inciemSizeColWidth}%">`).join("")}
+        <col style="width:6%">
+      </colgroup>`;
       output+=`<h2 class="item-section-title ${itemColorClass}">${esc(item.name)}</h2>
         <div class="tablewrap item-section-table pdf-item-section ${itemColorClass}">
-        <table class="item-movement-table inciem-report-table"><thead><tr>
+        <table class="item-movement-table inciem-report-table">${inciemColGroup}<thead><tr>
           <th>INCIEM</th><th>Date</th><th>Type</th>
           ${headers.map(h=>`<th>${esc(h)}</th>`).join("")}<th>Total</th>
         </tr></thead><tbody>`;
