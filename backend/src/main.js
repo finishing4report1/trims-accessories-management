@@ -1488,7 +1488,7 @@ async function approvePasswordRecovery(req,res,requestId) {
   const reviewedAt=new Date().toISOString();
   await db.updateRow({
     databaseId:DATABASE,tableId:TABLES.recovery,rowId:requestId,
-    data:{status:"approved",reviewedAt:[reviewedAt]}
+    data:{status:"approved",reviewedAt:reviewedAt}
   });
   return respond(res,200,{success:true,message:"Appwrite password reset email sent to "+row.email+"."});
 }
@@ -1500,7 +1500,7 @@ async function rejectPasswordRecovery(req,res,requestId) {
   if(row.status!=="pending") throw httpError(409,"This recovery request has already been reviewed.");
   await db.updateRow({
     databaseId:DATABASE,tableId:TABLES.recovery,rowId:requestId,
-    data:{status:"rejected",reviewedAt:[new Date().toISOString()]}
+    data:{status:"rejected",reviewedAt:new Date().toISOString()}
   });
   return respond(res,200,{success:true,message:"Recovery request rejected."});
 }
