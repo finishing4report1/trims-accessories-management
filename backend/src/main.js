@@ -1442,6 +1442,55 @@ async function rejectPendingUser(req,res,userId) {
   return respond(res,200,{success:true,message:"Registration rejected. This account has been disabled.",userId});
 }
 
+async function listApprovedUsers(req,res) {
+  await authenticate(req,["admin"]);
+  const usersApi=new Users(createAdminClient(req));
+  const all=[];
+  let cursor=null;
+  do {
+    const queries=[Query.limit(100)];
+    if(cursor) queries.push(Query.cursorAfter(cursor));
+    const page=await usersApi.list({queries});
+    const batch=Array.isArray(page.users)?page.users:[];
+    all.push(...batch);
+    if(batch.length<100) break;
+    cursor=batch[batch.length-1].$id;
+  } while(cursor && all.length<10000);
+  const roles=["admin","reporter","viewer"];
+  const users=all.filter(user=>Array.isArray(user.labels)&&user.labels.some(label=>roles.includes(label)))
+    .sort((a,b)=>String(b.$createdAt||"").localeCompare(String(a.$createdAt||"")))
+    .map(user=>({id:user.$id,name:user.name||"",email:user.email||"",role:roles.find(role=>(user.labels||[]).includes(role))||"",createdAt:user.$createdAt||"",status:Boolean(user.status)}));
+  return respond(res,200,{success:true,users});
+}
+
+async function updateApprovedUserRole(req,res,userId) {
+  const actor=await authenticate(req,["admin"]);
+  const data=getBody(req);
+  const role=clean(data.role).toLowerCase();
+  if(!["admin","reporter","viewer"].includes(role)) throw httpError(400,"Choose Admin, Reporter or Visitor.");
+  if(userId===actor.id && role!=="admin") throw httpError(409,"You cannot remove your own Admin role.");
+  const usersApi=new Users(createAdminClient(req));
+  const target=await usersApi.get({userId});
+  const existing=Array.isArray(target.labels)?target.labels:[];
+  const roles=["admin","reporter","viewer"];
+  if(!existing.some(label=>roles.includes(label))) throw httpError(404,"Approved user not found.");
+  const labels=[...new Set([...existing.filter(label=>!roles.includes(label)),role])];
+  await usersApi.updateLabels({userId,labels});
+  return respond(res,200,{success:true,message:"User role updated to "+role+".",userId,role});
+}
+
+async function deleteApprovedUser(req,res,userId) {
+  const actor=await authenticate(req,["admin"]);
+  if(userId===actor.id) throw httpError(409,"You cannot delete your own account from Admin Panel.");
+  const usersApi=new Users(createAdminClient(req));
+  const target=await usersApi.get({userId});
+  const roles=Array.isArray(target.labels)?target.labels:[];
+  if(roles.includes("admin")) throw httpError(403,"Admin accounts cannot be deleted from this panel.");
+  if(!roles.some(role=>["reporter","viewer"].includes(role))) throw httpError(404,"Only approved Reporter or Visitor accounts can be deleted.");
+  await usersApi.delete({userId});
+  return respond(res,200,{success:true,message:"User account permanently deleted. Existing reports and transaction records were kept.",userId});
+}
+
 /*
 ==================================================
 ADMIN-APPROVED PASSWORD RECOVERY
@@ -1638,6 +1687,11 @@ export default async ({
 
 
     if (method === "GET" && path === "/admin/pending-users") return await listPendingUsers(req,res);
+    if (method === "GET" && path === "/admin/approved-users") return await listApprovedUsers(req,res);
+    const approvedRoleMatch=path.match(/^\\/admin\\/approved-users\\/([^/]+)\\/role$/);
+    if (method === "PUT" && approvedRoleMatch) return await updateApprovedUserRole(req,res,approvedRoleMatch[1]);
+    const approvedDeleteMatch=path.match(/^\\/admin\\/approved-users\\/([^/]+)$/);
+    if (method === "DELETE" && approvedDeleteMatch) return await deleteApprovedUser(req,res,approvedDeleteMatch[1]);
     const pendingApproveMatch=path.match(/^\/admin\/pending-users\/([^/]+)\/approve$/);
     if (method === "POST" && pendingApproveMatch) return await approvePendingUser(req,res,pendingApproveMatch[1]);
     const pendingRejectMatch=path.match(/^\/admin\/pending-users\/([^/]+)\/reject$/);
