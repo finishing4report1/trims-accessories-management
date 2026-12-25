@@ -1688,9 +1688,9 @@ export default async ({
 
     if (method === "GET" && path === "/admin/pending-users") return await listPendingUsers(req,res);
     if (method === "GET" && path === "/admin/approved-users") return await listApprovedUsers(req,res);
-    const approvedRoleMatch=path.match(/^\\/admin\\/approved-users\\/([^/]+)\\/role$/);
+    const approvedRoleMatch=path.match(/^\/admin\/approved-users\/([^/]+)\/role$/);
     if (method === "PUT" && approvedRoleMatch) return await updateApprovedUserRole(req,res,approvedRoleMatch[1]);
-    const approvedDeleteMatch=path.match(/^\\/admin\\/approved-users\\/([^/]+)$/);
+    const approvedDeleteMatch=path.match(/^\/admin\/approved-users\/([^/]+)$/);
     if (method === "DELETE" && approvedDeleteMatch) return await deleteApprovedUser(req,res,approvedDeleteMatch[1]);
     const pendingApproveMatch=path.match(/^\/admin\/pending-users\/([^/]+)\/approve$/);
     if (method === "POST" && pendingApproveMatch) return await approvePendingUser(req,res,pendingApproveMatch[1]);
