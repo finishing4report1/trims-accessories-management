@@ -2946,6 +2946,7 @@ function renderMovementSummary(){
     return sum;
   };
 
+  const orderTotal=values=>values.reduce((sum,value)=>sum+(Number(value)||0),0);
   const receivedMoves=itemMoves.filter(m=>m.type==="Received");
   const deliveredMoves=itemMoves.filter(m=>m.type==="Delivered");
   const groups=incEnabled
@@ -2964,7 +2965,6 @@ function renderMovementSummary(){
     });
     return {name:group.name,cells};
   });
-  const orderTotal=values=>values.reduce((sum,value)=>sum+(Number(value)||0),0);
   const totals=headers.map((size,index)=>({
     order:orderTotal(rows.map(row=>row.cells[index].order)),
     received:orderTotal(rows.map(row=>row.cells[index].received)),
