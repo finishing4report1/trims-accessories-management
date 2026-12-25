@@ -3479,7 +3479,7 @@ function searchHistory(){
       const latestMovement=store.moves
         .filter(m=>m.poId===po.id)
         .reduce((latest,m)=>{
-          const timestamp=Date.parse(m.createdAt||"")||0;
+          const timestamp=Date.parse(m.createdAt||"")||Date.parse(m.date||"")||0;
           return Math.max(latest,timestamp);
         },0);
       return latestMovement || Date.parse(po.createdAt||"") || 0;
