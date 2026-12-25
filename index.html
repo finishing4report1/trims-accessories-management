@@ -3475,9 +3475,21 @@ function searchHistory(){
 
     return fieldsMatch && dateMatch;
   }).sort((a,b)=>{
-    const at=Date.parse(a.createdAt||"")||0;
-    const bt=Date.parse(b.createdAt||"")||0;
+    const latestSavedAt=po=>{
+      const latestMovement=store.moves
+        .filter(m=>m.poId===po.id)
+        .reduce((latest,m)=>{
+          const timestamp=Date.parse(m.createdAt||"")||0;
+          return Math.max(latest,timestamp);
+        },0);
+      return latestMovement || Date.parse(po.createdAt||"") || 0;
+    };
+    const at=latestSavedAt(a);
+    const bt=latestSavedAt(b);
     if(at!==bt)return bt-at;
+    const orderAt=Date.parse(a.createdAt||"")||0;
+    const orderBt=Date.parse(b.createdAt||"")||0;
+    if(orderAt!==orderBt)return orderBt-orderAt;
     return String(b.id||"").localeCompare(String(a.id||""));
   });
 
