@@ -482,6 +482,59 @@ td input{min-width:78px;padding:8px}
 @media(max-width:680px){.chrome-select-menu{max-height:50vh}.chrome-select-option{min-height:46px;font-size:15px}.chrome-select-trigger{min-height:46px}}
 @media print{.chrome-select-wrap{display:none!important}}
 
+
+/* Consistent metallic finish for every interface button */
+button,
+.btn,
+.nav {
+  background: linear-gradient(180deg, #f7f9fc 0%, #cbd3dd 23%, #eef1f5 48%, #aeb8c5 76%, #e4e8ed 100%);
+  color: #263343;
+  border: 1px solid #8995a4;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.95), inset 0 -1px 0 rgba(65,78,94,.18), 0 2px 4px rgba(0,0,0,.18);
+  text-shadow: 0 1px 0 rgba(255,255,255,.65);
+  transition: filter .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+button:hover:not(:disabled),
+.btn:hover:not(:disabled),
+.nav:hover {
+  filter: brightness(1.06);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,1), inset 0 -1px 0 rgba(65,78,94,.2), 0 3px 7px rgba(0,0,0,.22);
+}
+button:active:not(:disabled),
+.btn:active:not(:disabled),
+.nav:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 5px rgba(45,55,70,.24);
+}
+button:disabled,
+.btn:disabled {
+  filter: grayscale(.55);
+  opacity: .55;
+}
+.nav {
+  color: #dce5ef;
+  background: linear-gradient(180deg, #64758a 0%, #34465c 28%, #52657c 55%, #29394d 100%);
+  border-color: #243449;
+  text-shadow: 0 1px 2px rgba(0,0,0,.55);
+}
+.nav.active,
+.nav:hover {
+  color: #fff;
+  background: linear-gradient(180deg, #9aaabd 0%, #566b83 28%, #788da5 55%, #3d526b 100%);
+  border-color: #aebdce;
+}
+.btn.danger,
+button.danger,
+.danger-confirm {
+  color: #fff;
+  background: linear-gradient(180deg, #f1a0a0 0%, #c64d53 28%, #e27679 55%, #9f3038 100%);
+  border-color: #8e2931;
+  text-shadow: 0 1px 2px rgba(80,0,0,.45);
+}
+.btn.light {
+  color: #263343;
+}
+
 </style>
 </head>
 
