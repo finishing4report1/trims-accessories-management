@@ -3035,7 +3035,7 @@ function renderMovementSummary(){
     ).join("");
   };
   const body=rows.map(row=>metricRows(row.name,row.cells,true)).join("");
-  const totalBody=metricRows("Grand Total",totals,false);
+  const totalBody=isReceived?"":metricRows("Grand Total",totals,false);
   box.innerHTML='<h3>'+esc(heading)+'</h3>'+
     '<div class="tablewrap"><table>'+tableHead+'<tbody>'+body+totalBody+
     '</tbody></table></div>';
