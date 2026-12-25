@@ -419,8 +419,8 @@ function validatePurchaseOrder(data) {
   let inciemData=null;
   if(data.inciemData && data.inciemData.enabled===true){
     const rawInc=data.inciemData;
-    if(!Array.isArray(rawInc.sizes)||rawInc.sizes.length<1||rawInc.sizes.length>12||!Array.isArray(rawInc.items)||rawInc.items.length<3||rawInc.items.length>6){
-      throw httpError(400,"INCIEM mode requires 1-12 sizes and 3-6 INCIEM rows.");
+    if(!Array.isArray(rawInc.sizes)||rawInc.sizes.length<1||rawInc.sizes.length>12||!Array.isArray(rawInc.items)||rawInc.items.length<1||rawInc.items.length>6){
+      throw httpError(400,"INCIEM mode requires 1-12 sizes and 1-6 INCIEM rows.");
     }
     const incSizes=rawInc.sizes.map(clean);
     if(incSizes.some(s=>!s||s.length>60)||new Set(incSizes.map(normalize)).size!==incSizes.length) throw httpError(400,"INCIEM size names are missing, too long or duplicated.");
