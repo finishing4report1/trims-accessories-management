@@ -554,7 +554,12 @@ button:focus-visible,
   outline: 3px solid rgba(69,125,220,.38);
   outline-offset: 2px;
 }
-.authactions,
+.authactions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px;
+  align-items: stretch;
+}
 .action-group {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -570,7 +575,7 @@ button:focus-visible,
 }
 .danger-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 @media (max-width: 680px) {
@@ -591,8 +596,10 @@ button:focus-visible,
     line-height: 1.2;
   }
   .authactions,
-  .action-group,
   .danger-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .action-group {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
