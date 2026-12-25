@@ -620,6 +620,10 @@ Back to Login
 ▤ Order Entry
 </button>
 
+<button class="nav" data-page="allOrders" type="button">
+▦ All Orders
+</button>
+
 <button class="nav" data-page="movement" type="button">
 ⇄ Received & Delivered
 </button>
@@ -807,31 +811,40 @@ Refresh Cloud Records
 
 </div>
 
+</section>
+
+<!-- ALL ORDERS -->
+
+<section class="tab" id="allOrders">
+<h1>All Orders</h1>
+<p class="muted">Browse previously saved Order Entries. The newest saved orders appear first.</p>
 <div class="panel">
-
-<h2>Previously Saved Order Entries</h2>
-<div class="tablewrap">
-<table>
-<thead>
-<tr>
-<th>Order Date</th>
-<th>Buyer</th>
-<th>Style</th>
-<th>Colour</th>
-<th>PO Number</th>
-<th>Total Order Quantity</th>
-<th>Items</th>
-<th>Actions</th>
-</tr>
-</thead>
-<tbody id="savedPos">
-<tr><td colspan="7">Cloud records will appear here.</td></tr>
-</tbody>
-</table>
+  <div class="grid4">
+    <div>
+      <label for="allOrdersSearch">Search orders</label>
+      <input id="allOrdersSearch" type="search" list="allOrdersSuggestions" placeholder="Quantity, buyer, item, style, colour or PO">
+      <datalist id="allOrdersSuggestions"></datalist>
+    </div>
+    <div>
+      <label for="allOrdersSelect">Select an order</label>
+      <select id="allOrdersSelect"><option value="">All orders</option></select>
+    </div>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button class="btn light" id="clearAllOrdersFilters" type="button">Clear Filters</button>
+    <span class="muted" id="allOrdersCount" aria-live="polite"></span>
+  </div>
+  <div class="tablewrap" style="margin-top:14px">
+    <table>
+      <thead><tr>
+        <th>Order Date</th><th>Buyer</th><th>Style</th><th>Colour</th>
+        <th>PO Number</th><th>Total Order Quantity</th><th>Items</th><th>Actions</th>
+      </tr></thead>
+      <tbody id="allOrdersRows"><tr><td colspan="8">Cloud records will appear here.</td></tr></tbody>
+    </table>
+  </div>
+  <div class="row" id="allOrdersPagination" style="justify-content:center;margin-top:14px"></div>
 </div>
-
-</div>
-
 </section>
 
 <!-- RECEIVED & DELIVERED -->
@@ -1891,6 +1904,7 @@ function page(name){
   const titles={
     po:"Order Entry",
     movement:"Received & Delivered Reporting",
+    allOrders:"All Orders",
     history:"Report History",
     calc:"Calculated Quantity",
     adminRecovery:"Password Recovery Requests",
@@ -1908,6 +1922,7 @@ function page(name){
   }
 
   if(name==="movement")refreshMovement();
+  if(name==="allOrders")renderAllOrders();
   if(name==="history")renderTransactions();
   if(name==="calc")searchHistory();
 }
@@ -2271,6 +2286,7 @@ async function loadCloudPurchaseOrders(){
 
     store.pos=result.purchaseOrders.map(p=>({
       id:p.id,
+      createdAt:p.createdAt||"",
       date:p.date,
       buyer:p.buyer,
       style:p.style,
@@ -2489,36 +2505,98 @@ $("newPo").onclick=()=>{
    SAVED PURCHASE ORDERS
 ============================================ */
 
-function refreshSaved(){
-  $("savedPos").innerHTML=
-    store.pos.slice().reverse().map(p=>{
-      const total=p.qty.reduce(
-        (a,b)=>a+b,
-        0
-      );
+let allOrdersPage=1;
+const ALL_ORDERS_PAGE_SIZE=20;
 
-      return `
-        <tr>
-          <td>${esc(formatDate(p.date))}</td>
-          <td>${esc(p.buyer)}</td>
-          <td>${esc(p.style)}</td>
-          <td>${esc(p.colour)}</td>
-          <td>${esc(p.po)}</td>
-          <td>${total.toLocaleString()}</td>
-          <td>${p.items.length}</td>
-          <td><div class="action-group">
-            ${canEdit()?'<button class="btn light" data-edit-po="'+esc(p.id)+'" type="button">Edit</button>':''}
-            ${currentRole==="admin"?'<button class="btn danger" data-delete-po="'+esc(p.id)+'" type="button">Delete</button>':''}
-          </div></td>
-        </tr>
-      `;
-    }).join("") ||
-    '<tr><td colspan="8">No cloud records loaded.</td></tr>';
+function orderedOrders(){
+  return store.pos.slice().sort((a,b)=>{
+    const at=Date.parse(a.createdAt||"")||0;
+    const bt=Date.parse(b.createdAt||"")||0;
+    if(at!==bt)return bt-at;
+    return String(b.id||"").localeCompare(String(a.id||""));
+  });
+}
+
+function orderTotal(p){
+  return (p.qty||[]).reduce((sum,value)=>sum+(Number(value)||0),0);
+}
+
+function orderSearchText(p){
+  return [orderTotal(p),p.buyer,p.items.map(i=>i.name).join(" "),p.style,p.colour,p.po]
+    .join(" ").toLocaleLowerCase();
+}
+
+function renderAllOrders(){
+  const search=$("allOrdersSearch").value.trim().toLocaleLowerCase();
+  const selectedId=$("allOrdersSelect").value;
+  const orders=orderedOrders();
+  const filtered=orders.filter(p=>
+    (!selectedId||p.id===selectedId) &&
+    (!search||orderSearchText(p).includes(search))
+  );
+  const pageCount=Math.max(1,Math.ceil(filtered.length/ALL_ORDERS_PAGE_SIZE));
+  allOrdersPage=Math.min(Math.max(1,allOrdersPage),pageCount);
+  const pageRows=filtered.slice((allOrdersPage-1)*ALL_ORDERS_PAGE_SIZE,allOrdersPage*ALL_ORDERS_PAGE_SIZE);
+  $("allOrdersCount").textContent=filtered.length+" order(s) · Page "+allOrdersPage+" of "+pageCount;
+  $("allOrdersRows").innerHTML=pageRows.map(p=>{
+    const total=orderTotal(p);
+    return `<tr>
+      <td>${esc(formatDate(p.date))}</td><td>${esc(p.buyer)}</td>
+      <td>${esc(p.style)}</td><td>${esc(p.colour)}</td><td>${esc(p.po)}</td>
+      <td>${total.toLocaleString()}</td><td>${p.items.length}</td>
+      <td><div class="action-group">
+        <button class="btn" data-use-order="${esc(p.id)}" type="button">Use in Received & Delivered</button>
+        ${canEdit()?'<button class="btn light" data-edit-po="'+esc(p.id)+'" type="button">Edit</button>':''}
+        ${currentRole==="admin"?'<button class="btn danger" data-delete-po="'+esc(p.id)+'" type="button">Delete</button>':''}
+      </div></td></tr>`;
+  }).join("")||'<tr><td colspan="8">No matching Order Entries found.</td></tr>';
+  const pagination=[];
+  for(let n=1;n<=pageCount;n++){
+    pagination.push(`<button class="btn ${n===allOrdersPage?'':'light'}" data-orders-page="${n}" type="button" ${n===allOrdersPage?'aria-current="page"':''}>${n}</button>`);
+  }
+  $("allOrdersPagination").innerHTML=pagination.join("");
+  document.querySelectorAll("[data-orders-page]").forEach(btn=>btn.onclick=()=>{allOrdersPage=Number(btn.dataset.ordersPage);renderAllOrders();});
   document.querySelectorAll("[data-edit-po]").forEach(btn=>btn.onclick=()=>beginEditPo(btn.dataset.editPo));
   document.querySelectorAll("[data-delete-po]").forEach(btn=>btn.onclick=()=>showDeleteWarning("Delete this Order Entry and every linked item, size and Received/Delivered transaction? This is permanent.",async()=>{
     await callBackend("DELETE","/purchase-orders/"+encodeURIComponent(btn.dataset.deletePo));
     await loadCloudPurchaseOrders();await loadCloudMovements();
   }));
+  document.querySelectorAll("[data-use-order]").forEach(btn=>btn.onclick=()=>useOrderInMovement(btn.dataset.useOrder));
+  $("allOrdersSelect").innerHTML='<option value="">All orders</option>'+orders.map(p=>
+    `<option value="${esc(p.id)}">${esc(p.buyer)} · ${esc(p.style)} · ${esc(p.colour)} · PO ${esc(p.po)}</option>`
+  ).join("");
+  $("allOrdersSelect").value=selectedId;
+  const suggestions=new Set();
+  orders.forEach(p=>{
+    [String(orderTotal(p)),p.buyer,...p.items.map(i=>i.name),p.style,p.colour,p.po].forEach(v=>{if(v)suggestions.add(String(v));});
+  });
+  $("allOrdersSuggestions").innerHTML=[...suggestions].sort((a,b)=>a.localeCompare(b)).map(v=>'<option value="'+esc(v)+'"></option>').join("");
+}
+
+function useOrderInMovement(id){
+  const p=store.pos.find(order=>order.id===id);
+  if(!p)return;
+  $("mBuyer").value=p.buyer;refreshMovement();
+  $("mStyle").value=p.style;refreshMovement();
+  $("mColour").value=p.colour;refreshMovement();
+  $("mPo").value=p.po;refreshMovement();
+  $("mItem").value="";
+  renderMovementEditor();
+  page("movement");
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+$("allOrdersSearch").addEventListener("input",()=>{allOrdersPage=1;renderAllOrders();});
+$("allOrdersSelect").addEventListener("change",()=>{allOrdersPage=1;renderAllOrders();});
+$("clearAllOrdersFilters").onclick=()=>{
+  $("allOrdersSearch").value="";
+  $("allOrdersSelect").value="";
+  allOrdersPage=1;
+  renderAllOrders();
+};
+
+function refreshSaved(){
+  renderAllOrders();
 }
 
 /* ============================================
