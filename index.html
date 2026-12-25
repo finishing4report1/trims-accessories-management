@@ -655,6 +655,24 @@ button.success:hover:not(:disabled),
     line-height: 1.2;
   }
 }
+
+/* Modern Admin Panel subsection navigation and role picker. */
+.admin-subnav{margin:8px 2px 14px;padding:10px!important;border:1px solid rgba(184,205,235,.16);border-radius:14px;background:linear-gradient(145deg,rgba(255,255,255,.075),rgba(255,255,255,.025));box-shadow:inset 0 1px 0 rgba(255,255,255,.05)}
+.admin-subnav[hidden]{display:none!important}
+.admin-subnav-label{padding:3px 9px 9px;color:#91a9ca;font-size:10px;font-weight:800;letter-spacing:1.25px}
+.sidebar .admin-subnav-link{display:grid;width:100%;grid-template-columns:30px minmax(0,1fr) 16px;align-items:center;gap:8px;margin:3px 0;padding:11px 9px;border:1px solid transparent;border-radius:10px;background:transparent;color:#d3def0;font-size:12px;line-height:1.35;text-align:left;white-space:normal}
+.admin-subnav-icon{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:rgba(157,187,230,.13);color:#c8dcff;font-size:16px}
+.admin-subnav-arrow{color:#8299b8;font-size:20px;text-align:right;transition:transform .15s}
+.sidebar .admin-subnav-link:hover{background:rgba(117,158,220,.14);border-color:rgba(174,202,241,.15);color:#fff}
+.sidebar .admin-subnav-link.active{background:linear-gradient(100deg,rgba(63,119,205,.34),rgba(63,119,205,.12));border-color:rgba(139,180,239,.38);color:#fff;box-shadow:inset 3px 0 #78aaf4}
+.admin-subnav-link.active .admin-subnav-icon{background:#315f9d;color:#fff}
+.admin-subnav-link.active .admin-subnav-arrow{color:#fff;transform:translateX(2px)}
+.role-select-wrap{min-width:125px}
+.role-select-wrap .chrome-select-trigger{min-height:40px;padding:8px 10px;border-radius:10px;border-color:#d7e1ef;background:linear-gradient(180deg,#fff,#f7faff);font-weight:700;font-size:13px}
+.role-select-wrap .chrome-select-menu{min-width:155px;padding:6px;border-radius:13px}
+.role-select-wrap .chrome-select-option{display:flex;align-items:center;justify-content:space-between;min-height:44px;padding:10px 12px;font-weight:650}
+.role-select-wrap .chrome-select-option[aria-selected="true"]{background:#eaf2ff;color:#2459a5}
+@media(max-width:680px){.admin-subnav{grid-column:1/-1;margin:3px 0 8px;padding:9px!important}.admin-subnav-label{padding-left:8px}.sidebar .admin-subnav-link{min-height:48px;font-size:12px}.role-select-wrap{min-width:112px}.role-select-wrap .chrome-select-trigger{min-height:44px}}
 </style>
 </head>
 
@@ -812,10 +830,11 @@ Back to Login
 <button class="nav" id="adminPanelNav" data-page="adminPanel" type="button" hidden>
 ⚙ Admin Panel
 </button>
-<div id="adminSubnav" hidden style="padding-left:12px">
-<button class="nav" id="adminUsersNav" data-page="adminUsers" type="button">♙ Pending User Approvals</button>
-<button class="nav" id="adminRecoveryNav" data-page="adminRecovery" type="button">⚿ Password Recovery Requests</button>
-<button class="nav" id="adminApprovedNav" data-page="adminApproved" type="button">♟ Approved Users</button>
+<div id="adminSubnav" class="admin-subnav" hidden>
+<div class="admin-subnav-label">ADMIN TOOLS</div>
+<button class="nav admin-subnav-link" id="adminUsersNav" data-page="adminUsers" type="button"><span class="admin-subnav-icon">♙</span><span>Pending User Approvals</span><span class="admin-subnav-arrow">›</span></button>
+<button class="nav admin-subnav-link" id="adminRecoveryNav" data-page="adminRecovery" type="button"><span class="admin-subnav-icon">⚿</span><span>Password Recovery Requests</span><span class="admin-subnav-arrow">›</span></button>
+<button class="nav admin-subnav-link" id="adminApprovedNav" data-page="adminApproved" type="button"><span class="admin-subnav-icon">♟</span><span>Approved Users</span><span class="admin-subnav-arrow">›</span></button>
 </div>
 
 <button class="nav" id="logoutButton" type="button">
@@ -1991,7 +2010,7 @@ async function loadApprovedUsers(){
     body.innerHTML=users.map(user=>{
       const roleOptions=[["admin","Admin"],["reporter","Reporter"],["viewer","Visitor"]].map(([value,label])=>'<option value="'+value+'" '+(user.role===value?"selected":"")+'>'+label+'</option>').join("");
       const deleteButton=user.role==="admin"||user.id===currentUser?.$id?"—":'<button class="btn danger" data-approved-delete="'+esc(user.id)+'" type="button">Delete User</button>';
-      return '<tr><td>'+esc(user.id)+'</td><td>'+esc(user.name||"—")+'</td><td>'+esc(user.email||"—")+'</td><td><select data-approved-role="'+esc(user.id)+'">'+roleOptions+'</select></td><td>'+(user.status?"Enabled":"Disabled")+'</td><td><button class="btn light" data-role-save="'+esc(user.id)+'" type="button">Save Role</button> '+deleteButton+'</td></tr>';
+      return '<tr><td>'+esc(user.id)+'</td><td>'+esc(user.name||"—")+'</td><td>'+esc(user.email||"—")+'</td><td><select class="approved-role-select" aria-label="Change role for '+esc(user.email||user.name||user.id)+'" data-approved-role="'+esc(user.id)+'">'+roleOptions+'</select></td><td>'+(user.status?"Enabled":"Disabled")+'</td><td><button class="btn light" data-role-save="'+esc(user.id)+'" type="button">Save Role</button> '+deleteButton+'</td></tr>';
     }).join("");
   }catch(err){body.innerHTML='<tr><td colspan="6">Could not load approved users.</td></tr>';showMessage("approvedUsersMessage",err.message,true);}
 }
@@ -4205,9 +4224,10 @@ function setupChromeDropdowns(){
   const targetIds=["itemMode","mBuyer","mStyle","mColour","mPo","mType","mItem","txPo","txType"];
   const instances=new Map();
   function enhance(select){
-    if(!select || instances.has(select.id))return;
+    if(!select || select.dataset.chromeEnhanced==="true")return;
+    select.dataset.chromeEnhanced="true";
     const wrap=document.createElement("div");
-    wrap.className="chrome-select-wrap";
+    wrap.className="chrome-select-wrap"+(select.matches("[data-approved-role]")?" role-select-wrap":"");
     wrap.style.flex=select.style.flex||"";
     wrap.style.minWidth=select.style.minWidth||"";
     wrap.style.width=select.style.width||"100%";
@@ -4288,6 +4308,12 @@ function setupChromeDropdowns(){
     sync();
   }
   targetIds.forEach(id=>enhance(document.getElementById(id)));
+  const approvedRows=document.getElementById("approvedUserRows");
+  if(approvedRows){
+    const enhanceApprovedRoles=()=>approvedRows.querySelectorAll("select[data-approved-role]").forEach(enhance);
+    new MutationObserver(enhanceApprovedRoles).observe(approvedRows,{childList:true,subtree:true});
+    enhanceApprovedRoles();
+  }
 }
 
 setupChromeDropdowns();
