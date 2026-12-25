@@ -74,6 +74,10 @@ function validQuantity(value) {
   );
 }
 
+function validMovementQuantity(value) {
+  return Number.isSafeInteger(value) && Math.abs(value) <= 1000000000;
+}
+
 function validDate(value) {
   if (
     typeof value !== "string" ||
@@ -1267,7 +1271,7 @@ async function updateMovement(req,res,movementId) {
   if (!validDate(date) || !["Received","Delivered"].includes(type)) {
     throw httpError(400,"Enter a valid reporting date and transaction type.");
   }
-  if (!Array.isArray(values) || values.length < 1 || values.length > 100 || values.some(v=>!validQuantity(v)) || values.every(v=>v===0)) {
+  if (!Array.isArray(values) || values.length < 1 || values.length > 100 || values.some(v=>!validMovementQuantity(v)) || values.every(v=>v===0)) {
     throw httpError(400,"Enter valid non-zero quantities.");
   }
   const db = dbClient(req);
@@ -1326,7 +1330,7 @@ async function createMovement(req, res) {
   if (!poId || !itemId || !validDate(date) || !["Received","Delivered"].includes(type)) {
     throw httpError(400, "Select a valid Purchase Order, item, date and transaction type.");
   }
-  if (!Array.isArray(values) || values.length < 1 || values.length > 100 || values.some(v=>!validQuantity(v)) || values.every(v=>v===0)) {
+  if (!Array.isArray(values) || values.length < 1 || values.length > 100 || values.some(v=>!validMovementQuantity(v)) || values.every(v=>v===0)) {
     throw httpError(400, "Enter valid non-zero quantities.");
   }
   const db = dbClient(req);
