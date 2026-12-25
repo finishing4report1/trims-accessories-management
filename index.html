@@ -1350,7 +1350,7 @@ Select a Order Entry to display the report.
 <!-- ADMIN PENDING USER APPROVAL -->
 <section class="tab" id="adminUsers">
 <h1>Pending User Approvals</h1>
-<p class="muted">Review new registrations. Approve each account as Reporter or Viewer. Rejected accounts are disabled.</p>
+<p class="muted">Review new registrations. Approve each account as Reporter or Visitor. Rejected accounts are disabled.</p>
 <div class="panel">
 <div class="row no-print" style="justify-content:space-between;margin-bottom:14px">
 <strong>Accounts awaiting approval</strong>
@@ -1970,7 +1970,7 @@ async function loadPendingUsers(){
       const status=user.status?"Enabled":"Disabled";
       const actions=
         '<button class="btn" data-user-approve="reporter" data-id="'+esc(user.id)+'" type="button">Approve as Reporter</button> '+
-        '<button class="btn light" data-user-approve="viewer" data-id="'+esc(user.id)+'" type="button">Approve as Viewer</button> '+
+        '<button class="btn light" data-user-approve="viewer" data-id="'+esc(user.id)+'" type="button">Approve as Visitor</button> '+
         '<button class="btn danger" data-user-reject="true" data-id="'+esc(user.id)+'" type="button">Reject</button>';
       return '<tr><td>'+esc(user.name||"—")+'</td><td>'+esc(user.email||"—")+'</td><td>'+esc(registered)+'</td><td>'+status+(user.emailVerification?" · Email verified":" · Email not verified")+'</td><td><div class="action-group">'+actions+'</div></td></tr>';
     }).join("");
