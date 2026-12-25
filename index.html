@@ -2705,7 +2705,7 @@ function renderAllOrders(){
       <td>${total.toLocaleString()}</td><td>${p.items.length}</td>
       <td><div class="action-group">
         <button class="btn" data-use-order="${esc(p.id)}" type="button">Received & Delivered</button>
-        <button class="btn light" data-report-order="${esc(p.id)}" type="button">Report</button>
+        <button class="btn success" data-report-order="${esc(p.id)}" type="button">Report</button>
         ${canEdit()?'<button class="btn light" data-edit-po="'+esc(p.id)+'" type="button">Edit</button>':''}
         ${currentRole==="admin"?'<button class="btn danger" data-delete-po="'+esc(p.id)+'" type="button">Delete</button>':''}
       </div></td></tr>`;
