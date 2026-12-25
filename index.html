@@ -2704,7 +2704,8 @@ function renderAllOrders(){
       <td>${esc(p.style)}</td><td>${esc(p.colour)}</td><td>${esc(p.po)}</td>
       <td>${total.toLocaleString()}</td><td>${p.items.length}</td>
       <td><div class="action-group">
-        <button class="btn" data-use-order="${esc(p.id)}" type="button">Use in Received & Delivered</button>
+        <button class="btn" data-use-order="${esc(p.id)}" type="button">Received & Delivered</button>
+        <button class="btn light" data-report-order="${esc(p.id)}" type="button">Report</button>
         ${canEdit()?'<button class="btn light" data-edit-po="'+esc(p.id)+'" type="button">Edit</button>':''}
         ${currentRole==="admin"?'<button class="btn danger" data-delete-po="'+esc(p.id)+'" type="button">Delete</button>':''}
       </div></td></tr>`;
@@ -2721,6 +2722,7 @@ function renderAllOrders(){
     await loadCloudPurchaseOrders();await loadCloudMovements();
   }));
   document.querySelectorAll("[data-use-order]").forEach(btn=>btn.onclick=()=>useOrderInMovement(btn.dataset.useOrder));
+  document.querySelectorAll("[data-report-order]").forEach(btn=>btn.onclick=()=>downloadOrderCalculatedReport(btn.dataset.reportOrder));
   $("allOrdersSelect").innerHTML='<option value="">All orders</option>'+orders.map(p=>
     `<option value="${esc(p.id)}">${esc(p.buyer)} · ${esc(p.style)} · ${esc(p.colour)} · PO ${esc(p.po)}</option>`
   ).join("");
@@ -2730,6 +2732,16 @@ function renderAllOrders(){
     [String(orderTotal(p)),p.buyer,...p.items.map(i=>i.name),p.style,p.colour,p.po].forEach(v=>{if(v)suggestions.add(String(v));});
   });
   $("allOrdersSuggestions").innerHTML=[...suggestions].sort((a,b)=>a.localeCompare(b)).map(v=>'<option value="'+esc(v)+'"></option>').join("");
+}
+
+function downloadOrderCalculatedReport(id){
+  const p=store.pos.find(order=>order.id===id);
+  if(!p)return;
+  // Reports launched from All Orders include all transaction dates for this PO.
+  $("hDate").value="";
+  selectedHistory=p.id;
+  renderHistory();
+  printCalculatedReport();
 }
 
 function useOrderInMovement(id){
