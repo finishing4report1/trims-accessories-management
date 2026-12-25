@@ -386,6 +386,10 @@ td input{min-width:78px;padding:8px}
   #pdfPrintReport th{background:#e8edf4!important;color:#243b57!important;font-weight:800!important}
   #pdfPrintReport .pdf-item-name{font-weight:800!important;font-size:8pt!important;min-width:0!important}
   #pdfPrintReport .order-received-percent td{background:#f7d7d7!important;color:#222!important;font-weight:800!important}
+  /* Blue PDF-only outline for the Order Quantity label, its size values, and total. */
+  #pdfPrintReport td.pdf-order-quantity-cell{border-top:2px solid #1769e0!important;border-bottom:2px solid #1769e0!important;border-left:1px solid #1769e0!important;border-right:1px solid #1769e0!important}
+  #pdfPrintReport td.pdf-order-quantity-cell:first-of-type{border-left-width:2px!important}
+  #pdfPrintReport td.pdf-order-quantity-cell:last-child{border-right-width:2px!important}
   #pdfPrintReport .balance-row td{background:#fff000!important;color:#111!important;font-weight:800!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
   #pdfPrintReport tr.subtotal td{font-weight:800!important}
   #pdfPrintReport .pdf-item-section.item-color-0 th,#pdfPrintReport .pdf-item-section.item-color-0 .pdf-item-name{background:#dcefdc!important}
@@ -3800,6 +3804,14 @@ function preparePdfItemMovementLayout(){
   const clone=source.cloneNode(true);
   clone.id="pdfPrintReport";
   clone.removeAttribute("style");
+
+  // Highlight only the Order Quantity label, size values, and total in the PDF.
+  // This is applied to the print clone, so the on-screen report is unchanged.
+  clone.querySelectorAll("tr.order-row").forEach(row=>{
+    const labelIndex=[...row.cells].findIndex(cell=>cell.textContent.trim()==="Order Quantity");
+    if(labelIndex<0)return;
+    [...row.cells].slice(labelIndex).forEach(cell=>cell.classList.add("pdf-order-quantity-cell"));
+  });
 
   clone.querySelectorAll("h2.item-section-title").forEach(heading=>{
     const wrapper=heading.nextElementSibling;
