@@ -3329,7 +3329,14 @@ function renderTransactions(){
       ].some(v=>norm(v).includes(query))
     )
   )
-  .sort((a,b)=>b.m.date.localeCompare(a.m.date));
+  .sort((a,b)=>{
+    const savedAtA=Date.parse(a.m.createdAt||"")||Date.parse(a.m.date||"")||0;
+    const savedAtB=Date.parse(b.m.createdAt||"")||Date.parse(b.m.date||"")||0;
+    if(savedAtA!==savedAtB)return savedAtB-savedAtA;
+    const reportDateOrder=String(b.m.date||"").localeCompare(String(a.m.date||""));
+    if(reportDateOrder)return reportDateOrder;
+    return String(b.m.id||"").localeCompare(String(a.m.id||""));
+  });
 
   $("txRows").innerHTML=records.map(({m,p})=>{
     const item=p.items.find(
