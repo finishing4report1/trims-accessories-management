@@ -617,7 +617,7 @@ Back to Login
 <div class="brand">▦ Trims & Accessories</div>
 
 <button class="nav active" data-page="po" type="button">
-▤ Purchase Order
+▤ Order Entry
 </button>
 
 <button class="nav" data-page="movement" type="button">
@@ -649,7 +649,7 @@ Back to Login
 <div class="main">
 
 <header class="top">
-<b id="pageTitle">Purchase Order</b>
+<b id="pageTitle">Order Entry</b>
 <div class="row">
 <span class="pill" id="userRole"></span>
 <span id="userName"></span>
@@ -664,9 +664,9 @@ Back to Login
 
 <section class="tab active" id="po">
 
-<h1>Trims & Accessories Purchase Order</h1>
+<h1>Trims & Accessories Order Entry</h1>
 <p class="muted">
-Enter Purchase Order details and size-wise quantities.
+Enter Order Entry details and size-wise quantities.
 </p>
 
 <div class="panel">
@@ -752,7 +752,7 @@ Total Order Quantity:
 <h2>Trims / Accessories Items</h2>
 
 <p class="muted">
-Item names are optional when creating a Purchase Order.
+Item names are optional when creating a Order Entry.
 </p>
 
 <div class="row no-print">
@@ -790,7 +790,7 @@ style="flex:2;min-width:180px">
 <div class="row no-print" style="margin-top:20px">
 
 <button class="btn" id="savePo" type="button">
-Save Purchase Order
+Save Order Entry
 </button>
 
 <button class="btn light" id="newPo" type="button">
@@ -809,7 +809,7 @@ Refresh Cloud Records
 
 <div class="panel">
 
-<h2>Previously Saved Purchase Orders</h2>
+<h2>Previously Saved Order Entries</h2>
 <div class="tablewrap">
 <table>
 <thead>
@@ -841,16 +841,16 @@ Refresh Cloud Records
 <h1>Received & Delivered Reporting</h1>
 
 <p class="muted">
-Select previously saved Purchase Order information.
+Select previously saved Order Entry information.
 </p>
 
 <div class="warning">
-Received & Delivered transactions are saved to Appwrite Cloud. Select a saved Purchase Order and item before entering quantities.
+Received & Delivered transactions are saved to Appwrite Cloud. Select a saved Order Entry and item before entering quantities.
 </div>
 
 <div class="panel">
 
-<h2>Select Purchase Order</h2>
+<h2>Select Order Entry</h2>
 
 <div class="grid4">
 
@@ -1014,7 +1014,7 @@ Clear Filters
 <h1>Calculated Quantity</h1>
 
 <p class="muted">
-Search and select a Purchase Order to generate
+Search and select a Order Entry to generate
 its item-wise quantity report.
 </p>
 
@@ -1096,7 +1096,7 @@ Download PDF
 <div class="panel" id="printArea">
 <div id="reportBody">
 <p class="muted">
-Select a Purchase Order to display the report.
+Select a Order Entry to display the report.
 </p>
 </div>
 </div>
@@ -1466,7 +1466,7 @@ function beginEditPo(id){
     renderInseamTable();
   }else{resetInseam();}
   items=p.items.map(i=>({name:i.name,mode:i.mode}));renderItems();totalPo();updatePoLock();
-  $("savePo").textContent="Update Purchase Order";
+  $("savePo").textContent="Update Order Entry";
   page("po");window.scrollTo({top:0,behavior:"smooth"});
 }
 
@@ -1856,7 +1856,7 @@ $("logoutButton").onclick=async()=>{
 /* ============================================
    DATA
 
-   Purchase Orders and Received/Delivered:
+   Order Entries and Received/Delivered:
    Appwrite Cloud
 ============================================ */
 
@@ -1889,7 +1889,7 @@ function page(name){
     });
 
   const titles={
-    po:"Purchase Order",
+    po:"Order Entry",
     movement:"Received & Delivered Reporting",
     history:"Report History",
     calc:"Calculated Quantity",
@@ -2233,7 +2233,7 @@ function updatePoLock(showDuplicateMessage=false){
   if(showDuplicateMessage && isOtherDuplicate){
     showMessage(
       "poMsg",
-      "Duplicate Purchase Order. Saving blocked.",
+      "Duplicate Order Entry. Saving blocked.",
       true
     );
   } else if(showDuplicateMessage && !isOtherDuplicate){
@@ -2265,7 +2265,7 @@ async function loadCloudPurchaseOrders(){
 
     if(!Array.isArray(result.purchaseOrders)){
       throw new Error(
-        "Invalid Purchase Order response."
+        "Invalid Order Entry response."
       );
     }
 
@@ -2293,7 +2293,7 @@ async function loadCloudPurchaseOrders(){
 
     showMessage(
       "poMsg",
-      "Cloud Purchase Orders loaded successfully."
+      "Cloud Order Entries loaded successfully."
     );
 
     return true;
@@ -2409,7 +2409,7 @@ $("savePo").onclick=async()=>{
 
   showMessage(
     "poMsg",
-    "Saving Purchase Order to Appwrite Cloud..."
+    "Saving Order Entry to Appwrite Cloud..."
   );
 
   try{
@@ -2419,14 +2419,14 @@ $("savePo").onclick=async()=>{
       payload
     );
     editingPoId=null;
-    $("savePo").textContent="Save Purchase Order";
+    $("savePo").textContent="Save Order Entry";
 
     const loaded=await loadCloudPurchaseOrders();
 
     if(loaded){
       showMessage(
         "poMsg",
-        "Purchase Order saved successfully. Total: "+
+        "Order Entry saved successfully. Total: "+
         total.toLocaleString()
       );
     }else{
@@ -2438,7 +2438,7 @@ $("savePo").onclick=async()=>{
     }
 
     console.log(
-      "Purchase Order ID:",
+      "Order Entry ID:",
       result.purchaseOrderId
     );
 
@@ -2461,7 +2461,7 @@ $("savePo").onclick=async()=>{
 $("newPo").onclick=()=>{
   if(!canEdit())return;
   editingPoId=null;
-  $("savePo").textContent="Save Purchase Order";
+  $("savePo").textContent="Save Order Entry";
 
   $("poDate").value=today();
 
@@ -2515,7 +2515,7 @@ function refreshSaved(){
     }).join("") ||
     '<tr><td colspan="8">No cloud records loaded.</td></tr>';
   document.querySelectorAll("[data-edit-po]").forEach(btn=>btn.onclick=()=>beginEditPo(btn.dataset.editPo));
-  document.querySelectorAll("[data-delete-po]").forEach(btn=>btn.onclick=()=>showDeleteWarning("Delete this Purchase Order and every linked item, size and Received/Delivered transaction? This is permanent.",async()=>{
+  document.querySelectorAll("[data-delete-po]").forEach(btn=>btn.onclick=()=>showDeleteWarning("Delete this Order Entry and every linked item, size and Received/Delivered transaction? This is permanent.",async()=>{
     await callBackend("DELETE","/purchase-orders/"+encodeURIComponent(btn.dataset.deletePo));
     await loadCloudPurchaseOrders();await loadCloudMovements();
   }));
@@ -2835,7 +2835,7 @@ function startEditMovement(movementId){
   const m=store.moves.find(x=>x.id===movementId);
   if(!m)return;
   const po=store.pos.find(x=>x.id===m.poId);
-  if(!po){alert("The linked Purchase Order could not be found.");return;}
+  if(!po){alert("The linked Order Entry could not be found.");return;}
   const item=po.items.find(x=>x.id===m.itemId)||po.items.find(x=>x.name===m.item);
   if(!item){alert("The linked item could not be found. No changes were made.");return;}
   editingMovementId=m.id;
@@ -3103,7 +3103,7 @@ function searchHistory(){
   ){
     selectedHistory=null;
     $("reportBody").innerHTML=
-      '<p class="muted">Select a Purchase Order.</p>';
+      '<p class="muted">Select a Order Entry.</p>';
   }
 }
 
@@ -3206,8 +3206,8 @@ function renderHistory(){
     const orderHeaders=p.sizes;
     const orderValues=p.qty;
     output+=`
-      <h2 style="margin-top:25px">Purchase Order Quantity</h2>
-      <p class="note">No trims/accessories items have been added to this Purchase Order. Showing the original order quantity below.</p>
+      <h2 style="margin-top:25px">Order Entry Quantity</h2>
+      <p class="note">No trims/accessories items have been added to this Order Entry. Showing the original order quantity below.</p>
       <div class="tablewrap"><table><thead><tr>
         <th>Date</th><th>Type</th>
         ${orderHeaders.map(h=>`<th>${esc(h)}</th>`).join("")}<th>Total</th>
@@ -3510,7 +3510,7 @@ window.addEventListener("afterprint",cleanupPdfItemMovementLayout);
 
 function printCalculatedReport(){
   if(!selectedHistory){
-    alert("Select a Purchase Order first.");
+    alert("Select a Order Entry first.");
     return;
   }
 
