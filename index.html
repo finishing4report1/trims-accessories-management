@@ -214,7 +214,7 @@ td input{min-width:78px;padding:8px}
 .inciem-table input{width:82px;min-width:70px}
 .inciem-name{width:145px!important;min-width:125px!important}
 .inciem-total{text-align:center;font-weight:800;background:#edf3ff}
-/* Calculated INCIEM report: fixed column grid keeps labels and every size column aligned. */
+/* Calculated INSEAM report: fixed column grid keeps labels and every size column aligned. */
 .inciem-report-table{width:100%;min-width:1050px;table-layout:fixed}
 .inciem-report-table th,.inciem-report-table td{white-space:nowrap;text-align:center;vertical-align:middle;box-sizing:border-box}
 .inciem-report-table td:first-child{font-weight:700;overflow:hidden;text-overflow:ellipsis}
@@ -364,7 +364,7 @@ td input{min-width:78px;padding:8px}
   #pdfPrintReport th:first-child,#pdfPrintReport td:first-child{width:6%!important}
   #pdfPrintReport th:nth-child(2),#pdfPrintReport td:nth-child(2){width:10%!important}
   #pdfPrintReport th:nth-child(3),#pdfPrintReport td:nth-child(3){width:16%!important}
-  /* INCIEM PDF: keep label columns compact and reserve width for size columns. */
+  /* INSEAM PDF: keep label columns compact and reserve width for size columns. */
   #pdfPrintReport .inciem-report-table{table-layout:fixed!important;min-width:0!important;width:100%!important;border-collapse:collapse!important}
   #pdfPrintReport .inciem-report-table th,#pdfPrintReport .inciem-report-table td{font-size:6pt!important;line-height:1.1!important;padding:2px 1px!important;text-align:center!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;overflow-wrap:normal!important;word-break:normal!important}
   #pdfPrintReport .inciem-report-table th:nth-child(1),#pdfPrintReport .inciem-report-table td:nth-child(1){width:5%!important;max-width:5%!important;text-align:left!important;font-weight:700!important}
@@ -717,9 +717,9 @@ Enter up to 12 size names manually.
 </p>
 
 <div class="inciem-switch no-print">
-  <div><strong>INCIEM</strong><div class="muted">Enable INCIEM-wise order</div></div>
+  <div><strong>INSEAM</strong><div class="muted">Enable INSEAM-wise order</div></div>
   <label class="switch"><input id="inciemEnabled" type="checkbox"><span class="slider"></span></label>
-  <div class="muted">Enter up to 6 INCIEMs and add size-wise quantities manually.</div>
+  <div class="muted">Enter up to 6 INSEAMs and add size-wise quantities manually.</div>
 </div>
 <div id="normalSizeEntry" class="tablewrap">
 <table>
@@ -728,17 +728,17 @@ Enter up to 12 size names manually.
 </table>
 </div>
 <div id="inciemEntry" hidden>
-  <div class="muted">Enter up to 12 size names across the top. Enter an INCIEM name/code and its quantity for every size.</div>
+  <div class="muted">Enter up to 12 size names across the top. Enter an INSEAM name/code and its quantity for every size.</div>
   <div class="tablewrap">
     <table class="inciem-table">
-      <thead><tr id="inciemSizeHead"><th>INCIEM</th></tr></thead>
+      <thead><tr id="inciemSizeHead"><th>INSEAM</th></tr></thead>
       <tbody id="inciemRows"></tbody>
       <tfoot><tr class="subtotal"><th colspan="13">Grand Total Quantity</th><td id="inciemGrandTotal">0</td></tr></tfoot>
     </table>
   </div>
   <div class="row no-print" style="margin-top:10px">
-    <button class="btn light" id="addInciem" type="button">+ Add INCIEM</button>
-    <span class="muted">Maximum 6 INCIEM entries.</span>
+    <button class="btn light" id="addInseam" type="button">+ Add INSEAM</button>
+    <span class="muted">Maximum 6 INSEAM entries.</span>
   </div>
 </div>
 
@@ -1427,12 +1427,12 @@ function canEdit(){
 }
 
 let editingPoId=null;
-let inciemRows=[{name:'INCIEM A',quantities:[]},{name:'INCIEM B',quantities:[]},{name:'INCIEM C',quantities:[]}];
+let inciemRows=[{name:'INSEAM A',quantities:[]},{name:'INSEAM B',quantities:[]},{name:'INSEAM C',quantities:[]}];
 let inciemSizes=Array(12).fill('');
 
 let editingMovementId=null;
 let movementEditLabels=null;
-let movementEditInciemLabels=null;
+let movementEditInseamLabels=null;
 let pendingDelete=null;
 function showDeleteWarning(message,action){
   if(currentRole!=="admin")return;
@@ -1463,8 +1463,8 @@ function beginEditPo(id){
     $("inciemEnabled").checked=true;$("normalSizeEntry").hidden=true;$("inciemEntry").hidden=false;
     inciemSizes=Array(12).fill('');(p.inciemData.sizes||[]).forEach((s,i)=>{inciemSizes[i]=s;});
     inciemRows=(p.inciemData.items||[]).map(x=>({name:x.name,quantities:[...(x.quantities||[])]}));
-    renderInciemTable();
-  }else{resetInciem();}
+    renderInseamTable();
+  }else{resetInseam();}
   items=p.items.map(i=>({name:i.name,mode:i.mode}));renderItems();totalPo();updatePoLock();
   $("savePo").textContent="Update Purchase Order";
   page("po");window.scrollTo({top:0,behavior:"smooth"});
@@ -1959,10 +1959,10 @@ const qtyEls=()=>[
 ];
 
 function inciemEnabled(){return $("inciemEnabled").checked;}
-function renderInciemTable(){
+function renderInseamTable(){
   const head=$("inciemSizeHead");
-  head.innerHTML='<th>INCIEM</th>'+inciemSizes.map((s,i)=>'<th><input data-inciem-size="'+i+'" aria-label="Size '+(i+1)+'" placeholder="Size '+(i+1)+'" value="'+esc(s)+'"></th>').join("")+'<th>Total</th>';
-  $("inciemRows").innerHTML=inciemRows.map((row,r)=>'<tr><th><input class="inciem-name" data-inciem-name="'+r+'" aria-label="INCIEM name '+(r+1)+'" placeholder="INCIEM '+String.fromCharCode(65+r)+' / Code" value="'+esc(row.name||'')+'"></th>'+inciemSizes.map((s,c)=>'<td><input type="number" min="0" step="1" data-inciem-qty="'+r+'" data-inciem-col="'+c+'" aria-label="'+esc((row.name||'INCIEM '+(r+1))+' '+(s||'Size '+(c+1)))+'" value="'+esc(row.quantities?.[c]??'')+'" '+(!s?'disabled':'')+'></td>').join("")+'<td class="inciem-total" id="inciemTotal'+r+'">0</td></tr>').join("");
+  head.innerHTML='<th>INSEAM</th>'+inciemSizes.map((s,i)=>'<th><input data-inciem-size="'+i+'" aria-label="Size '+(i+1)+'" placeholder="Size '+(i+1)+'" value="'+esc(s)+'"></th>').join("")+'<th>Total</th>';
+  $("inciemRows").innerHTML=inciemRows.map((row,r)=>'<tr><th><input class="inciem-name" data-inciem-name="'+r+'" aria-label="INSEAM name '+(r+1)+'" placeholder="INSEAM '+String.fromCharCode(65+r)+' / Code" value="'+esc(row.name||'')+'"></th>'+inciemSizes.map((s,c)=>'<td><input type="number" min="0" step="1" data-inciem-qty="'+r+'" data-inciem-col="'+c+'" aria-label="'+esc((row.name||'INSEAM '+(r+1))+' '+(s||'Size '+(c+1)))+'" value="'+esc(row.quantities?.[c]??'')+'" '+(!s?'disabled':'')+'></td>').join("")+'<td class="inciem-total" id="inciemTotal'+r+'">0</td></tr>').join("");
   head.querySelectorAll("[data-inciem-size]").forEach(el=>el.oninput=()=>{
     const col=Number(el.dataset.inciemSize);
     inciemSizes[col]=el.value;
@@ -1976,12 +1976,12 @@ function renderInciemTable(){
   $("inciemRows").querySelectorAll("[data-inciem-qty]").forEach(el=>el.oninput=()=>{
     const r=Number(el.dataset.inciemQty),c=Number(el.dataset.inciemCol);
     inciemRows[r].quantities[c]=el.value;
-    updateInciemTotals();
+    updateInseamTotals();
   });
-  updateInciemTotals();
-  $("addInciem").disabled=inciemRows.length>=6;
+  updateInseamTotals();
+  $("addInseam").disabled=inciemRows.length>=6;
 }
-function updateInciemTotals(){
+function updateInseamTotals(){
   let grand=0;
   inciemRows.forEach((row,i)=>{
     const total=inciemSizes.reduce((sum,size,c)=>sum+(size?(number(row.quantities?.[c])||0):0),0);
@@ -1995,20 +1995,20 @@ $("inciemEnabled").onchange=()=>{
   const enabled=inciemEnabled();
   $("normalSizeEntry").hidden=enabled;
   $("inciemEntry").hidden=!enabled;
-  if(enabled)renderInciemTable();else totalPo();
+  if(enabled)renderInseamTable();else totalPo();
 };
-$("addInciem").onclick=()=>{
+$("addInseam").onclick=()=>{
   if(inciemRows.length>=6)return;
-  inciemRows.push({name:"INCIEM "+String.fromCharCode(65+inciemRows.length),quantities:[]});
-  renderInciemTable();
+  inciemRows.push({name:"INSEAM "+String.fromCharCode(65+inciemRows.length),quantities:[]});
+  renderInseamTable();
 };
-function resetInciem(){
+function resetInseam(){
   $("inciemEnabled").checked=false;
   $("normalSizeEntry").hidden=false;
   $("inciemEntry").hidden=true;
   inciemSizes=Array(12).fill('');
-  inciemRows=[{name:'INCIEM A',quantities:[]},{name:'INCIEM B',quantities:[]},{name:'INCIEM C',quantities:[]}];
-  renderInciemTable();
+  inciemRows=[{name:'INSEAM A',quantities:[]},{name:'INSEAM B',quantities:[]},{name:'INSEAM C',quantities:[]}];
+  renderInseamTable();
 }
 
 function totalPo(){
@@ -2025,7 +2025,7 @@ function totalPo(){
 qtyEls().forEach(e=>{
   e.addEventListener("input",totalPo);
 });
-renderInciemTable();
+renderInseamTable();
 
 /* ============================================
    ITEM MANAGEMENT
@@ -2363,8 +2363,8 @@ $("savePo").onclick=async()=>{
     if(!activeSizes.length){showMessage("poMsg","Enter at least one size name.",true);return;}
     if(new Set(activeSizes.map(x=>norm(x.s))).size!==activeSizes.length){showMessage("poMsg","Duplicate size names are not allowed.",true);return;}
     const usedNames=inciemRows.map(x=>String(x.name||'').trim());
-    if(inciemRows.length<3||usedNames.some(x=>!x)){showMessage("poMsg","Enter a name/code for every INCIEM row.",true);return;}
-    if(new Set(usedNames.map(norm)).size!==usedNames.length){showMessage("poMsg","INCIEM names/codes must be unique.",true);return;}
+    if(inciemRows.length<3||usedNames.some(x=>!x)){showMessage("poMsg","Enter a name/code for every INSEAM row.",true);return;}
+    if(new Set(usedNames.map(norm)).size!==usedNames.length){showMessage("poMsg","INSEAM names/codes must be unique.",true);return;}
     const normalizedRows=inciemRows.map(row=>({name:String(row.name).trim(),quantities:activeSizes.map(({i})=>number(row.quantities?.[i]??0))}));
     if(normalizedRows.some(row=>row.quantities.some(v=>v===null))){showMessage("poMsg","Enter valid non-negative whole-number quantities.",true);return;}
     p.sizes=activeSizes.map(x=>x.s);
@@ -2477,7 +2477,7 @@ $("newPo").onclick=()=>{
 
   sizeEls().forEach(e=>e.value="");
   qtyEls().forEach(e=>e.value="");
-  resetInciem();
+  resetInseam();
 
   items=[];
   renderItems();
@@ -2658,15 +2658,15 @@ function renderMovementEditor(){
   }
 
   if(item.mode==="size"){
-    const isInciem=Boolean(activePo.inciemData?.enabled && !(editingMovementId && !movementEditInciemLabels?.length));
-    if(isInciem){
-      const incNames=Array.isArray(movementEditInciemLabels)&&movementEditInciemLabels.length
-        ?[...new Set(movementEditInciemLabels)]
+    const isInseam=Boolean(activePo.inciemData?.enabled && !(editingMovementId && !movementEditInseamLabels?.length));
+    if(isInseam){
+      const incNames=Array.isArray(movementEditInseamLabels)&&movementEditInseamLabels.length
+        ?[...new Set(movementEditInseamLabels)]
         :activePo.inciemData.items.map(x=>x.name);
       const sizes=Array.isArray(movementEditLabels)&&movementEditLabels.length
         ?[...new Set(movementEditLabels)]
         :activePo.inciemData.sizes;
-      $("movementEditor").innerHTML='<div class="tablewrap"><table><thead><tr><th>INCIEM</th>'+sizes.map(s=>'<th>'+esc(s)+'</th>').join("")+'<th>Total</th></tr></thead><tbody>'+
+      $("movementEditor").innerHTML='<div class="tablewrap"><table><thead><tr><th>INSEAM</th>'+sizes.map(s=>'<th>'+esc(s)+'</th>').join("")+'<th>Total</th></tr></thead><tbody>'+
         incNames.map((name,r)=>'<tr><th>'+esc(name)+'</th>'+sizes.map(size=>'<td><input data-mqty="1" data-size-label="'+esc(size)+'" data-inciem-label="'+esc(name)+'" type="number" min="0" step="1" aria-label="'+esc(name+' '+size)+'"></td>').join("")+'<td class="subtotal" data-inc-total="'+r+'">0</td></tr>').join("")+
         '</tbody></table></div>';
     }else{
@@ -2708,7 +2708,7 @@ function movementValues(){
 function movementLabels(){
   return [...document.querySelectorAll("[data-mqty]")].map(e=>e.dataset.sizeLabel||"Overall");
 }
-function movementInciemLabels(){
+function movementInseamLabels(){
   return [...document.querySelectorAll("[data-mqty]")].map(e=>e.dataset.inciemLabel||"");
 }
 
@@ -2791,7 +2791,7 @@ $("saveMovement").onclick=async()=>{
   showMessage("mMsg",editingMovementId?"Updating transaction in Appwrite Cloud...":"Saving transaction to Appwrite Cloud...");
   try{
     const labels=movementLabels();
-    const inciemLabels=movementInciemLabels();
+    const inciemLabels=movementInseamLabels();
     const path=editingMovementId?"/movements/"+encodeURIComponent(editingMovementId):"/movements";
     const method=editingMovementId?"PUT":"POST";
     const payload=editingMovementId
@@ -2800,7 +2800,7 @@ $("saveMovement").onclick=async()=>{
     const result=await callBackend(method,path,payload);
     editingMovementId=null;
     movementEditLabels=null;
-    movementEditInciemLabels=null;
+    movementEditInseamLabels=null;
     $("saveMovement").textContent="Save to Appwrite Cloud";
     $("cancelMovementEdit").hidden=true;
     const loaded=await loadCloudMovements();
@@ -2815,7 +2815,7 @@ $("saveMovement").onclick=async()=>{
 $("cancelMovementEdit").onclick=()=>{
   editingMovementId=null;
   movementEditLabels=null;
-  movementEditInciemLabels=null;
+  movementEditInseamLabels=null;
   $("saveMovement").textContent="Save to Appwrite Cloud";
   $("cancelMovementEdit").hidden=true;
   $("mDate").value="";
@@ -2841,7 +2841,7 @@ function startEditMovement(movementId){
   editingMovementId=m.id;
   // Preserve transaction size labels if the PO structure was edited later.
   movementEditLabels=Array.isArray(m.labels)&&m.labels.length?m.labels.slice():po.sizes.slice();
-  movementEditInciemLabels=Array.isArray(m.inciemLabels)?m.inciemLabels.slice():[];
+  movementEditInseamLabels=Array.isArray(m.inciemLabels)?m.inciemLabels.slice():[];
   $("mBuyer").value=po.buyer;
   refreshMovement();
   $("mStyle").value=po.style;
@@ -3260,7 +3260,7 @@ function renderHistory(){
       output+=`<h2 class="item-section-title ${itemColorClass}">${esc(item.name)}</h2>
         <div class="tablewrap item-section-table pdf-item-section ${itemColorClass}">
         <table class="item-movement-table inciem-report-table">${inciemColGroup}<thead><tr>
-          <th>Item</th><th>INCIEM</th><th>Date</th><th>Type</th>
+          <th>Item</th><th>INSEAM</th><th>Date</th><th>Type</th>
           ${headers.map(h=>`<th>${esc(h)}</th>`).join("")}<th>Total</th>
         </tr></thead><tbody>`;
       for(const inc of inciemEntries){
@@ -3320,8 +3320,8 @@ function renderHistory(){
     `;
 
     const movementRows=(list,valuesTotal)=>list.map(movement=>{
-      const hasInciem=Array.isArray(movement.inciemLabels)&&movement.inciemLabels.some(Boolean);
-      if(hasInciem){
+      const hasInseam=Array.isArray(movement.inciemLabels)&&movement.inciemLabels.some(Boolean);
+      if(hasInseam){
         const names=[...new Set(movement.inciemLabels.filter(Boolean))];
         return names.map(name=>{
           const values=headers.map(size=>movement.values.reduce((sum,value,index)=>
@@ -3405,7 +3405,7 @@ function preparePdfItemMovementLayout(){
 
     const body=table.querySelector("tbody");
 
-    // INCIEM tables already contain the Item column and all six label columns.
+    // INSEAM tables already contain the Item column and all six label columns.
     // Do not inject a second Item column or run the legacy column-index logic.
     if(table.classList.contains("inciem-report-table")){
       // Apply the requested PDF-only column proportions. The on-screen report
