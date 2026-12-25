@@ -3172,7 +3172,7 @@ async function loadCloudMovements(){
   try{
     const result=await callBackend("GET","/movements");
     if(!Array.isArray(result.movements)) throw new Error("Invalid movement response from backend.");
-    store.moves=result.movements.map(m=>({id:m.id,poId:m.poId,itemId:m.itemId,item:m.item,date:m.date,type:m.type,values:Array.isArray(m.values)?m.values:[],labels:Array.isArray(m.labels)?m.labels:[],inciemLabels:Array.isArray(m.inciemLabels)?m.inciemLabels:[]}));
+    store.moves=result.movements.map(m=>({id:m.id,createdAt:m.createdAt||"",poId:m.poId,itemId:m.itemId,item:m.item,date:m.date,type:m.type,values:Array.isArray(m.values)?m.values:[],labels:Array.isArray(m.labels)?m.labels:[],inciemLabels:Array.isArray(m.inciemLabels)?m.inciemLabels:[]}));
     movementsReady=true;
     renderTransactions();
     searchHistory();
@@ -3475,12 +3475,10 @@ function searchHistory(){
 
     return fieldsMatch && dateMatch;
   }).sort((a,b)=>{
-    const latestDate=poId=>store.moves
-      .filter(m=>m.poId===poId)
-      .reduce((latest,m)=>m.date>latest?m.date:latest,"") ;
-    const dateA=latestDate(a.id)||a.date||"";
-    const dateB=latestDate(b.id)||b.date||"";
-    return dateB.localeCompare(dateA);
+    const at=Date.parse(a.createdAt||"")||0;
+    const bt=Date.parse(b.createdAt||"")||0;
+    if(at!==bt)return bt-at;
+    return String(b.id||"").localeCompare(String(a.id||""));
   });
 
   $("historyMatches").innerHTML=
@@ -3643,7 +3641,12 @@ function renderHistory(){
     const selectedDate=dateFilterValue("hDate");
     const moves=store.moves.filter(m=>
       m.poId===p.id && m.item===item.name && (!selectedDate || m.date===selectedDate)
-    ).sort((a,b)=>b.date.localeCompare(a.date));
+    ).sort((a,b)=>{
+      const at=Date.parse(a.createdAt||"")||0;
+      const bt=Date.parse(b.createdAt||"")||0;
+      if(at!==bt)return bt-at;
+      return b.date.localeCompare(a.date)||String(b.id||"").localeCompare(String(a.id||""));
+    });
     const sizewise=item.mode==="size";
     const headers=sizewise?p.sizes:["Overall"];
     const order=sizewise?p.qty:[total(p.qty)];
