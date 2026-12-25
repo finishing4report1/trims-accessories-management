@@ -222,6 +222,15 @@ td input{min-width:78px;padding:8px}
 .inciem-table tfoot th,.inciem-table tfoot td{background:#102f63;color:#fff;font-weight:800}
 #inciemEntry[hidden],#normalSizeEntry[hidden]{display:none}
 
+.movement-summary{margin:18px 0;padding:14px;background:#f5f8fd;border:1px solid #d9e3f0;border-radius:11px}
+.movement-summary h3{margin:0 0 10px;font-size:15px;color:#203d63}
+.movement-summary .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.movement-summary table{min-width:420px;background:#fff}
+.movement-summary th{background:#e7eef8}
+.movement-summary .balance-cell{font-weight:800;background:#fff8df}
+.movement-summary .summary-total{font-weight:800;background:#edf5ff}
+@media(max-width:680px){.movement-summary{padding:10px}.movement-summary table{font-size:12px}.movement-summary th,.movement-summary td{padding:8px 7px}}
+
 .pill{
   background:#e7f7ed;
   color:#127b50;
@@ -1078,6 +1087,8 @@ Received & Delivered transactions are saved to Appwrite Cloud. Select a saved Or
 </div>
 
 </div>
+
+<div id="movementSummary" class="movement-summary" aria-live="polite" hidden></div>
 
 <div id="movementEditor" style="margin-top:20px"></div>
 
@@ -2895,6 +2906,107 @@ $("mItem").onchange=renderMovementEditor;
    MOVEMENT EDITOR
 ============================================ */
 
+function renderMovementSummary(){
+  const box=$("movementSummary");
+  const item=chosenItem();
+  if(!box)return;
+  if(!activePo||!item){
+    box.hidden=true;
+    box.innerHTML="";
+    return;
+  }
+
+  const isReceived=$("mType").value==="Received";
+  const selectedType=isReceived?"Received":"Delivered";
+  const orderTotal=values=>values.reduce((sum,value)=>sum+(Number(value)||0),0);
+  const sizewise=item.mode==="size";
+  const headers=sizewise?activePo.sizes:["Overall"];
+  const itemMoves=store.moves.filter(m=>
+    m.poId===activePo.id &&
+    (m.itemId===item.id || m.item===item.name)
+  );
+  const incEnabled=Boolean(activePo.inciemData?.enabled &&
+    Array.isArray(activePo.inciemData.items) &&
+    activePo.inciemData.items.length);
+  const incEntries=incEnabled
+    ?activePo.inciemData.items.filter(entry=>String(entry.name||"").trim())
+    :[];
+
+  const sumMovement=(list,incName,size)=>{
+    let sum=0;
+    list.forEach(movement=>{
+      (movement.values||[]).forEach((raw,index)=>{
+        const label=movement.labels?.[index]||headers[index]||"Overall";
+        const movementInc=movement.inciemLabels?.[index]||
+          (incEnabled?incEntries[0]?.name||"":"");
+        if(label===size && (!incEnabled || movementInc===incName)){
+          sum+=Number(raw)||0;
+        }
+      });
+    });
+    return sum;
+  };
+
+  const receivedMoves=itemMoves.filter(m=>m.type==="Received");
+  const deliveredMoves=itemMoves.filter(m=>m.type==="Delivered");
+  let rows=[];
+  if(incEnabled){
+    incEntries.forEach(entry=>{
+      headers.forEach((size,index)=>{
+        const sourceIndex=(activePo.inciemData.sizes||activePo.sizes).findIndex(value=>String(value)===String(size));
+        const order=sizewise
+          ?Number(entry.quantities?.[sourceIndex]??0)||0
+          :orderTotal(entry.quantities||[]);
+        const received=sumMovement(receivedMoves,entry.name,size);
+        const delivered=sumMovement(deliveredMoves,entry.name,size);
+        rows.push({inseam:entry.name,size,order,received,delivered});
+      });
+    });
+  }else{
+    headers.forEach((size,index)=>{
+      const order=sizewise?Number(activePo.qty[index]??0)||0:orderTotal(activePo.qty||[]);
+      const received=sumMovement(receivedMoves,"",size);
+      const delivered=sumMovement(deliveredMoves,"",size);
+      rows.push({inseam:"",size,order,received,delivered});
+    });
+  }
+
+  const quantityLabel=isReceived?"Total Received":"Total Delivered";
+  const balanceLabel=isReceived?"Receive Balance (Received − Order)":"Delivery Balance (Delivered − Received)";
+  const totalLabel=isReceived?"received":"delivered";
+  const grouped=incEnabled;
+  const heading=selectedType+" summary for "+item.name;
+  const bodyRows=rows.map(row=>{
+    const balance=isReceived?row.received-row.order:row.delivered-row.received;
+    return '<tr>'+
+      (grouped?'<td>'+esc(row.inseam)+'</td>':'')+
+      '<td>'+esc(row.size)+'</td>'+
+      '<td>'+row.order.toLocaleString()+'</td>'+
+      '<td>'+row[totalLabel].toLocaleString()+'</td>'+
+      '<td class="balance-cell">'+balance.toLocaleString()+'</td>'+
+      '</tr>';
+  }).join("");
+  const totals={
+    order:orderTotal(rows.map(row=>row.order)),
+    received:orderTotal(rows.map(row=>row.received)),
+    delivered:orderTotal(rows.map(row=>row.delivered))
+  };
+  const balanceTotal=isReceived?totals.received-totals.order:totals.delivered-totals.received;
+
+  box.innerHTML='<h3>'+esc(heading)+'</h3>'+
+    '<div class="tablewrap"><table><thead><tr>'+
+    (grouped?'<th>INSEAM</th>':'')+
+    '<th>'+(sizewise?"Size":"Quantity Type")+'</th><th>Order Quantity</th><th>'+quantityLabel+'</th><th>'+balanceLabel+'</th>'+
+    '</tr></thead><tbody>'+bodyRows+
+    '<tr class="summary-total">'+
+    (grouped?'<td></td>':'')+
+    '<td>Total</td><td>'+totals.order.toLocaleString()+'</td>'+
+    '<td>'+totals[totalLabel].toLocaleString()+'</td>'+
+    '<td class="balance-cell">'+balanceTotal.toLocaleString()+'</td></tr>'+
+    '</tbody></table></div>';
+  box.hidden=false;
+}
+
 function renderMovementEditor(){
   const item=chosenItem();
 
@@ -2903,6 +3015,8 @@ function renderMovementEditor(){
       ?"Size-wise"
       :"Not Size-wise"
     :"";
+
+  renderMovementSummary();
 
   if(!item){
     $("movementEditor").innerHTML=
@@ -3002,7 +3116,7 @@ function checkMoveDuplicate(){
 }
 
 $("mDate").onchange=checkMoveDuplicate;
-$("mType").onchange=checkMoveDuplicate;
+$("mType").onchange=()=>{checkMoveDuplicate();renderMovementSummary();};
 
 $("clearMovement").onclick=()=>{
   document.querySelectorAll("[data-mqty]")
