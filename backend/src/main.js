@@ -1247,7 +1247,7 @@ async function getMovements(req, res) {
       ? detailRows.map(d=>d.inciemLabel||"")
       : labels.map(()=> "");
     return {
-      id: m.$id, poId: m.poId, itemId: m.itemId,
+      id: m.$id, createdAt: m.$createdAt || m.updatedAt || "", poId: m.poId, itemId: m.itemId,
       item: m.itemNameSnapshot || item?.itemName || "Unknown item",
       date: m.reportDate?.slice(0,10) || "",
       type: m.movementType,
