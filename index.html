@@ -2918,7 +2918,6 @@ function renderMovementSummary(){
 
   const isReceived=$("mType").value==="Received";
   const selectedType=isReceived?"Received":"Delivered";
-  const orderTotal=values=>values.reduce((sum,value)=>sum+(Number(value)||0),0);
   const sizewise=item.mode==="size";
   const headers=sizewise?activePo.sizes:["Overall"];
   const itemMoves=store.moves.filter(m=>
@@ -2949,64 +2948,69 @@ function renderMovementSummary(){
 
   const receivedMoves=itemMoves.filter(m=>m.type==="Received");
   const deliveredMoves=itemMoves.filter(m=>m.type==="Delivered");
-  let rows=[];
-  if(incEnabled){
-    incEntries.forEach(entry=>{
-      headers.forEach((size,index)=>{
-        const sourceIndex=(activePo.inciemData.sizes||activePo.sizes).findIndex(value=>String(value)===String(size));
-        const order=sizewise
-          ?Number(entry.quantities?.[sourceIndex]??0)||0
-          :orderTotal(entry.quantities||[]);
-        const received=sumMovement(receivedMoves,entry.name,size);
-        const delivered=sumMovement(deliveredMoves,entry.name,size);
-        rows.push({inseam:entry.name,size,order,received,delivered});
-      });
+  const groups=incEnabled
+    ?incEntries.map(entry=>({name:entry.name,entry}))
+    :[{name:"Quantity",entry:null}];
+  const rows=groups.map(group=>{
+    const cells=headers.map((size,index)=>{
+      const sourceIndex=(activePo.inciemData?.sizes||activePo.sizes)
+        .findIndex(value=>String(value)===String(size));
+      const order=incEnabled
+        ?(sizewise?Number(group.entry.quantities?.[sourceIndex]??0)||0:orderTotal(group.entry.quantities||[]))
+        :(sizewise?Number(activePo.qty[index]??0)||0:orderTotal(activePo.qty||[]));
+      const received=sumMovement(receivedMoves,group.name==="Quantity"?"":group.name,size);
+      const delivered=sumMovement(deliveredMoves,group.name==="Quantity"?"":group.name,size);
+      return {order,received,delivered};
     });
-  }else{
-    headers.forEach((size,index)=>{
-      const order=sizewise?Number(activePo.qty[index]??0)||0:orderTotal(activePo.qty||[]);
-      const received=sumMovement(receivedMoves,"",size);
-      const delivered=sumMovement(deliveredMoves,"",size);
-      rows.push({inseam:"",size,order,received,delivered});
-    });
-  }
-
-  const quantityLabel=isReceived?"Total Received":"Total Delivered";
-  const balanceLabel=isReceived?"Receive Balance (Received − Order)":"Delivery Balance (Delivered − Received)";
-  const totalLabel=isReceived?"received":"delivered";
-  const grouped=incEnabled;
-  const heading=selectedType+" summary for "+item.name;
-  const bodyRows=rows.map(row=>{
-    const balance=isReceived?row.received-row.order:row.delivered-row.received;
-    return '<tr>'+
-      (grouped?'<td>'+esc(row.inseam)+'</td>':'')+
-      '<td>'+esc(row.size)+'</td>'+
-      '<td>'+row.order.toLocaleString()+'</td>'+
-      '<td>'+row[totalLabel].toLocaleString()+'</td>'+
-      '<td class="balance-cell">'+balance.toLocaleString()+'</td>'+
-      '</tr>';
-  }).join("");
-  const totals={
-    order:orderTotal(rows.map(row=>row.order)),
-    received:orderTotal(rows.map(row=>row.received)),
-    delivered:orderTotal(rows.map(row=>row.delivered))
+    return {name:group.name,cells};
+  });
+  const orderTotal=values=>values.reduce((sum,value)=>sum+(Number(value)||0),0);
+  const totals=headers.map((size,index)=>({
+    order:orderTotal(rows.map(row=>row.cells[index].order)),
+    received:orderTotal(rows.map(row=>row.cells[index].received)),
+    delivered:orderTotal(rows.map(row=>row.cells[index].delivered))
+  }));
+  const overall={
+    order:orderTotal(totals.map(x=>x.order)),
+    received:orderTotal(totals.map(x=>x.received)),
+    delivered:orderTotal(totals.map(x=>x.delivered))
   };
-  const balanceTotal=isReceived?totals.received-totals.order:totals.delivered-totals.received;
+  const shownKey=isReceived?"received":"delivered";
+  const balanceValue=cell=>isReceived?cell.received-cell.order:cell.delivered-cell.received;
+  const balanceOverall=isReceived?overall.received-overall.order:overall.delivered-overall.received;
+  const metricNames=isReceived
+    ?["Order Quantity","Total Received","Receive Balance"]
+    :["Order Quantity","Total Delivered","Delivery Balance"];
+  const metricValues=cell=>[cell.order,cell[shownKey],balanceValue(cell)];
+  const format=value=>(Number(value)||0).toLocaleString();
+  const heading=selectedType+" summary for "+item.name;
+
+  const cellMarkup=cell=>{
+    const values=metricValues(cell);
+    return '<div class="movement-summary-values">'+
+      values.map((value,index)=>'<div><span>'+metricNames[index]+':</span> <strong class="'+(index===2?'balance-cell':'')+'">'+format(value)+'</strong></div>').join("")+
+      '</div>';
+  };
+  const tableHead='<thead><tr><th>'+(incEnabled?"INSEAM":(sizewise?"Quantity":"Item Quantity"))+'</th>'+
+    headers.map(size=>'<th>'+esc(size)+'</th>').join("")+'<th>Total</th></tr></thead>';
+  const body=rows.map(row=>
+    '<tr><th>'+esc(row.name)+'</th>'+
+    row.cells.map(cell=>'<td>'+cellMarkup(cell)+'</td>').join("")+
+    '<td>'+cellMarkup({
+      order:orderTotal(row.cells.map(x=>x.order)),
+      received:orderTotal(row.cells.map(x=>x.received)),
+      delivered:orderTotal(row.cells.map(x=>x.delivered))
+    })+'</td></tr>'
+  ).join("");
+  const totalRow='<tr class="summary-total"><th>Grand Total</th>'+
+    totals.map(cell=>'<td>'+cellMarkup(cell)+'</td>').join("")+
+    '<td>'+cellMarkup(overall)+'</td></tr>';
 
   box.innerHTML='<h3>'+esc(heading)+'</h3>'+
-    '<div class="tablewrap"><table><thead><tr>'+
-    (grouped?'<th>INSEAM</th>':'')+
-    '<th>'+(sizewise?"Size":"Quantity Type")+'</th><th>Order Quantity</th><th>'+quantityLabel+'</th><th>'+balanceLabel+'</th>'+
-    '</tr></thead><tbody>'+bodyRows+
-    '<tr class="summary-total">'+
-    (grouped?'<td></td>':'')+
-    '<td>Total</td><td>'+totals.order.toLocaleString()+'</td>'+
-    '<td>'+totals[totalLabel].toLocaleString()+'</td>'+
-    '<td class="balance-cell">'+balanceTotal.toLocaleString()+'</td></tr>'+
+    '<div class="tablewrap"><table>'+tableHead+'<tbody>'+body+totalRow+
     '</tbody></table></div>';
   box.hidden=false;
 }
-
 function renderMovementEditor(){
   const item=chosenItem();
 
