@@ -1616,7 +1616,7 @@ function canEdit(){
 }
 
 let editingPoId=null;
-let inciemRows=[{name:'INSEAM A',quantities:[]},{name:'INSEAM B',quantities:[]},{name:'INSEAM C',quantities:[]}];
+let inciemRows=[{name:'INSEAM A',quantities:[]}];
 let inciemSizes=Array(12).fill('');
 
 let editingMovementId=null;
@@ -2198,7 +2198,7 @@ function resetInseam(){
   $("normalSizeEntry").hidden=false;
   $("inciemEntry").hidden=true;
   inciemSizes=Array(12).fill('');
-  inciemRows=[{name:'INSEAM A',quantities:[]},{name:'INSEAM B',quantities:[]},{name:'INSEAM C',quantities:[]}];
+  inciemRows=[{name:'INSEAM A',quantities:[]}];
   renderInseamTable();
 }
 
