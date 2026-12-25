@@ -687,6 +687,8 @@ async function getPurchaseOrders(req, res) {
 
       id: order.$id,
 
+      createdAt: order.$createdAt || order.updatedAt || "",
+
       date:
         order.orderDate?.slice(0, 10),
 
