@@ -3071,7 +3071,7 @@ function renderMovementEditor(){
         ?[...new Set(movementEditLabels)]
         :activePo.inciemData.sizes;
       $("movementEditor").innerHTML='<div class="tablewrap"><table><thead><tr><th>INSEAM</th>'+sizes.map(s=>'<th>'+esc(s)+'</th>').join("")+'<th>Total</th></tr></thead><tbody>'+
-        incNames.map((name,r)=>'<tr><th>'+esc(name)+'</th>'+sizes.map(size=>'<td><input data-mqty="1" data-size-label="'+esc(size)+'" data-inciem-label="'+esc(name)+'" type="number" min="0" step="1" aria-label="'+esc(name+' '+size)+'"></td>').join("")+'<td class="subtotal" data-inc-total="'+r+'">0</td></tr>').join("")+
+        incNames.map((name,r)=>'<tr><th>'+esc(name)+'</th>'+sizes.map(size=>'<td><input data-mqty="1" data-size-label="'+esc(size)+'" data-inciem-label="'+esc(name)+'" type="number" step="1" aria-label="'+esc(name+' '+size)+'"></td>').join("")+'<td class="subtotal" data-inc-total="'+r+'">0</td></tr>').join("")+
         '</tbody></table></div>';
     }else{
       const movementLabels=Array.isArray(movementEditLabels)&&movementEditLabels.length
@@ -3081,7 +3081,7 @@ function renderMovementEditor(){
         <div class="tablewrap"><table><thead><tr><th>Size</th>
         ${movementLabels.map(s=>`<th>${esc(s)}</th>`).join("")}<th>Total</th></tr></thead>
         <tbody><tr><th>Quantity</th>
-        ${movementLabels.map((s,i)=>`<td><input data-mqty="${i}" data-size-label="${esc(s)}" type="number" min="0" step="1"></td>`).join("")}
+        ${movementLabels.map((s,i)=>`<td><input data-mqty="${i}" data-size-label="${esc(s)}" type="number" step="1"></td>`).join("")}
         <td id="movementSum">0</td></tr></tbody></table></div>`;
     }
   }else{
@@ -3091,7 +3091,6 @@ function renderMovementEditor(){
       <input data-mqty="0"
         data-size-label="Overall"
         type="number"
-        min="0"
         step="1">
       </div>
     `;
@@ -3106,8 +3105,12 @@ function renderMovementEditor(){
   checkMoveDuplicate();
 }
 
+function movementQuantity(value){
+  const result=Number(value);
+  return Number.isSafeInteger(result)&&Math.abs(result)<=1000000000?result:null;
+}
 function movementValues(){
-  return [...document.querySelectorAll("[data-mqty]")].map(e=>number(e.value.trim()||0));
+  return [...document.querySelectorAll("[data-mqty]")].map(e=>movementQuantity(e.value.trim()||0));
 }
 function movementLabels(){
   return [...document.querySelectorAll("[data-mqty]")].map(e=>e.dataset.sizeLabel||"Overall");
@@ -3118,12 +3121,12 @@ function movementInseamLabels(){
 
 function movementTotal(){
   const values=movementValues();
-  const total=values.reduce((a,b)=>a+(b||0),0);
+  const total=values.reduce((a,b)=>a+(b??0),0);
   $("mTotal").textContent=total.toLocaleString();
   if($("movementSum"))$("movementSum").textContent=total.toLocaleString();
   document.querySelectorAll("[data-inc-total]").forEach(cell=>{
     const rowName=cell.closest("tr")?.querySelector("[data-inciem-label]")?.dataset.inciemLabel;
-    const rowTotal=[...document.querySelectorAll("[data-mqty]")].filter(input=>input.dataset.inciemLabel===rowName).reduce((sum,input)=>sum+(number(input.value.trim()||0)||0),0);
+    const rowTotal=[...document.querySelectorAll("[data-mqty]")].filter(input=>input.dataset.inciemLabel===rowName).reduce((sum,input)=>sum+(movementQuantity(input.value.trim()||0)||0),0);
     cell.textContent=rowTotal.toLocaleString();
   });
 }
@@ -3190,7 +3193,7 @@ $("saveMovement").onclick=async()=>{
   const movement=proposedMove();
   if(!activePo || !item || !movement.date){showMessage("mMsg","Select PO, item and date.",true);return;}
   const values=movementValues();
-  if(!values.length || values.some(v=>v===null) || values.every(v=>v===0)){showMessage("mMsg","Enter valid positive quantities.",true);return;}
+  if(!values.length || values.some(v=>v===null) || values.every(v=>v===0)){showMessage("mMsg","Enter valid non-zero whole-number quantities. Negative values are allowed for adjustments.",true);return;}
   $("saveMovement").disabled=true;
   showMessage("mMsg",editingMovementId?"Updating transaction in Appwrite Cloud...":"Saving transaction to Appwrite Cloud...");
   try{
