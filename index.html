@@ -3868,6 +3868,43 @@ function preparePdfItemMovementLayout(){
     if(itemCell) itemCell.rowSpan=remaining.length;
   });
 
+  // PDF-only merge: retain all existing report styling and merge repeated labels vertically.
+  clone.querySelectorAll("table.inciem-report-table tbody").forEach(body=>{
+    const rows=[...body.rows];
+    if(!rows.length)return;
+
+    // Merge each INSEAM label over its consecutive order, movement and summary rows.
+    let groupStart=-1;
+    const groups=[];
+    rows.forEach((row,index)=>{
+      const label=row.cells[1]?.textContent.trim()||"";
+      if(label){
+        if(groupStart>=0)groups.push([groupStart,index-1]);
+        groupStart=index;
+      }
+    });
+    if(groupStart>=0)groups.push([groupStart,rows.length-1]);
+    groups.forEach(([start,end])=>{
+      const first=rows[start].cells[1];
+      if(!first)return;
+      first.rowSpan=end-start+1;
+      for(let index=end;index>start;index--){
+        const cell=rows[index].cells[1];
+        if(cell)cell.remove();
+      }
+    });
+
+    // Merge the Item label across every row in this item's table.
+    const itemCell=rows[0].cells[0];
+    if(itemCell){
+      itemCell.rowSpan=rows.length;
+      for(let index=rows.length-1;index>0;index--){
+        const cell=rows[index].cells[0];
+        if(cell)cell.remove();
+      }
+    }
+  });
+
   printArea.appendChild(clone);
 }
 
