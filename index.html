@@ -2159,7 +2159,7 @@ function inciemEnabled(){return $("inciemEnabled").checked;}
 let pendingHideInseamIndex=null;
 function inseamRowHasData(row){
   const hasName=String(row?.name||"").trim().length>0;
-  const hasQty=(row?.quantities||[]).some(v=>String(v??"").trim()!=="" && (Number(v)||0)!==0);
+  const hasQty=(row?.quantities||[]).some(v=>String(v??"").trim()!=="");
   return hasName||hasQty;
 }
 function closeInseamHideWarning(){
