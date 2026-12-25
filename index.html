@@ -2580,8 +2580,6 @@ $("savePo").onclick=async()=>{
 
   if(inciemEnabled()){
     const usedSizes=inciemSizes.map(x=>String(x||'').trim());
-    const hasQtyWithoutSize=inciemRows.some(row=>(row.quantities||[]).some((value,i)=>String(value??"").trim()!==""&&!usedSizes[i]));
-    if(hasQtyWithoutSize){showMessage("poMsg","Enter a size name above every column where you entered a quantity.",true);return;}
     const activeSizes=usedSizes.map((s,i)=>({s,i})).filter(x=>x.s);
     if(!activeSizes.length){showMessage("poMsg","Enter at least one size name.",true);return;}
     if(new Set(activeSizes.map(x=>norm(x.s))).size!==activeSizes.length){showMessage("poMsg","Duplicate size names are not allowed.",true);return;}
