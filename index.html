@@ -1616,7 +1616,7 @@ function canEdit(){
 }
 
 let editingPoId=null;
-let inciemRows=[{name:'INSEAM A',quantities:[]}];
+let inciemRows=[{name:'',quantities:[]}];
 let inciemSizes=Array(12).fill('');
 
 let editingMovementId=null;
@@ -2153,13 +2153,16 @@ function inciemEnabled(){return $("inciemEnabled").checked;}
 function renderInseamTable(){
   const head=$("inciemSizeHead");
   head.innerHTML='<th>INSEAM</th>'+inciemSizes.map((s,i)=>'<th><input data-inciem-size="'+i+'" aria-label="Size '+(i+1)+'" placeholder="Size '+(i+1)+'" value="'+esc(s)+'"></th>').join("")+'<th>Total</th>';
-  $("inciemRows").innerHTML=inciemRows.map((row,r)=>'<tr><th aria-label="INSEAM row '+(r+1)+'"></th>'+inciemSizes.map((s,c)=>'<td><input type="number" min="0" step="1" data-inciem-qty="'+r+'" data-inciem-col="'+c+'" aria-label="'+esc((s||'Size '+(c+1)))+'" value="'+esc(row.quantities?.[c]??'')+'" '+(!s?'disabled':'')+'></td>').join("")+'<td class="inciem-total" id="inciemTotal'+r+'">0</td></tr>').join("");
+  $("inciemRows").innerHTML=inciemRows.map((row,r)=>'<tr><th><input class="inciem-name" type="text" data-inciem-name="'+r+'" aria-label="INSEAM name/code '+(r+1)+'" placeholder="Enter INSEAM" value="'+esc(row.name||'')+'"></th>'+inciemSizes.map((s,c)=>'<td><input type="number" min="0" step="1" data-inciem-qty="'+r+'" data-inciem-col="'+c+'" aria-label="'+esc((s||'Size '+(c+1)))+'" value="'+esc(row.quantities?.[c]??'')+'" '+(!s?'disabled':'')+'></td>').join("")+'<td class="inciem-total" id="inciemTotal'+r+'">0</td></tr>').join("");
   head.querySelectorAll("[data-inciem-size]").forEach(el=>el.oninput=()=>{
     const col=Number(el.dataset.inciemSize);
     inciemSizes[col]=el.value;
     document.querySelectorAll('[data-inciem-col="'+col+'"]').forEach(input=>{
       input.disabled=!String(el.value||'').trim();
     });
+  });
+  $("inciemRows").querySelectorAll("[data-inciem-name]").forEach(el=>el.oninput=()=>{
+    inciemRows[Number(el.dataset.inciemName)].name=el.value;
   });
   $("inciemRows").querySelectorAll("[data-inciem-qty]").forEach(el=>el.oninput=()=>{
     const r=Number(el.dataset.inciemQty),c=Number(el.dataset.inciemCol);
@@ -2187,7 +2190,7 @@ $("inciemEnabled").onchange=()=>{
 };
 $("addInseam").onclick=()=>{
   if(inciemRows.length>=6)return;
-  inciemRows.push({name:"INSEAM "+String.fromCharCode(65+inciemRows.length),quantities:[]});
+  inciemRows.push({name:"",quantities:[]});
   renderInseamTable();
 };
 function resetInseam(){
@@ -2195,7 +2198,7 @@ function resetInseam(){
   $("normalSizeEntry").hidden=false;
   $("inciemEntry").hidden=true;
   inciemSizes=Array(12).fill('');
-  inciemRows=[{name:'INSEAM A',quantities:[]}];
+  inciemRows=[{name:'',quantities:[]}];
   renderInseamTable();
 }
 
