@@ -3832,13 +3832,21 @@ function setupSearchableSelect(selectId){
     select.value=option.dataset.searchSelectValue;
     refreshSearchableSelect(selectId);
     close();
+    select.dispatchEvent(new Event("input",{bubbles:true}));
     select.dispatchEvent(new Event("change",{bubbles:true}));
   });
   input.addEventListener("keydown",event=>{
     if(event.key==="Escape"){close();refreshSearchableSelect(selectId);}
     if(event.key==="Enter"){
       const first=menu.querySelector("[data-search-select-value]");
-      if(first){event.preventDefault();first.click();}
+      if(first){
+        event.preventDefault();
+        select.value=first.dataset.searchSelectValue;
+        refreshSearchableSelect(selectId);
+        close();
+        select.dispatchEvent(new Event("input",{bubbles:true}));
+        select.dispatchEvent(new Event("change",{bubbles:true}));
+      }
     }
   });
   document.addEventListener("pointerdown",event=>{
