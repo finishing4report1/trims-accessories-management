@@ -2984,30 +2984,26 @@ function renderMovementSummary(){
   const metricValues=cell=>[cell.order,cell[shownKey],balanceValue(cell)];
   const format=value=>(Number(value)||0).toLocaleString();
   const heading=selectedType+" summary for "+item.name;
-
-  const cellMarkup=cell=>{
-    const values=metricValues(cell);
-    return '<div class="movement-summary-values">'+
-      values.map((value,index)=>'<div><span>'+metricNames[index]+':</span> <strong class="'+(index===2?'balance-cell':'')+'">'+format(value)+'</strong></div>').join("")+
-      '</div>';
-  };
-  const tableHead='<thead><tr><th>'+(incEnabled?"INSEAM":(sizewise?"Quantity":"Item Quantity"))+'</th>'+
+  const tableHead='<thead><tr><th>'+(incEnabled?"INSEAM":(sizewise?"Quantity":"Item Quantity"))+'</th><th>Summary</th>'+
     headers.map(size=>'<th>'+esc(size)+'</th>').join("")+'<th>Total</th></tr></thead>';
-  const body=rows.map(row=>
-    '<tr><th>'+esc(row.name)+'</th>'+
-    row.cells.map(cell=>'<td>'+cellMarkup(cell)+'</td>').join("")+
-    '<td>'+cellMarkup({
-      order:orderTotal(row.cells.map(x=>x.order)),
-      received:orderTotal(row.cells.map(x=>x.received)),
-      delivered:orderTotal(row.cells.map(x=>x.delivered))
-    })+'</td></tr>'
-  ).join("");
-  const totalRow='<tr class="summary-total"><th>Grand Total</th>'+
-    totals.map(cell=>'<td>'+cellMarkup(cell)+'</td>').join("")+
-    '<td>'+cellMarkup(overall)+'</td></tr>';
-
+  const metricRows=(name,cells,includeName=true)=>{
+    const rowTotals={
+      order:orderTotal(cells.map(x=>x.order)),
+      received:orderTotal(cells.map(x=>x.received)),
+      delivered:orderTotal(cells.map(x=>x.delivered))
+    };
+    const allCells=[...cells,rowTotals];
+    return metricNames.map((metric,index)=>
+      '<tr>'+(index===0?'<th rowspan="3">'+(includeName?esc(name):"Grand Total")+'</th>':"")+
+      '<th>'+metric+'</th>'+
+      allCells.map(cell=>'<td class="'+(index===2?'balance-cell':'')+'">'+format(metricValues(cell)[index])+'</td>').join("")+
+      '</tr>'
+    ).join("");
+  };
+  const body=rows.map(row=>metricRows(row.name,row.cells,true)).join("");
+  const totalBody=metricRows("Grand Total",totals,false);
   box.innerHTML='<h3>'+esc(heading)+'</h3>'+
-    '<div class="tablewrap"><table>'+tableHead+'<tbody>'+body+totalRow+
+    '<div class="tablewrap"><table>'+tableHead+'<tbody>'+body+totalBody+
     '</tbody></table></div>';
   box.hidden=false;
 }
