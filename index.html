@@ -985,8 +985,12 @@ Refresh Cloud Records
       <datalist id="allOrdersSuggestions"></datalist>
     </div>
     <div>
-      <label for="allOrdersSelect">Select an order</label>
-      <select id="allOrdersSelect"><option value="">All orders</option></select>
+      <label for="allOrdersSelectSearch">Select an order</label>
+      <div class="po-suggest-wrap">
+        <input id="allOrdersSelectSearch" type="search" autocomplete="off" placeholder="Search and select an order" aria-autocomplete="list" aria-expanded="false">
+        <div id="allOrdersSelectSuggestions" class="po-suggestions" role="listbox" hidden></div>
+      </div>
+      <select id="allOrdersSelect" hidden><option value="">All orders</option></select>
     </div>
   </div>
   <div class="row" style="margin-top:12px">
@@ -1132,10 +1136,12 @@ placeholder="Buyer / Style / PO / Item">
 </div>
 
 <div>
-<label for="txPo">Select Available PO</label>
-<select id="txPo">
-<option value="">All Available POs</option>
-</select>
+<label for="txPoSearch">Select Available PO</label>
+<div class="po-suggest-wrap">
+  <input id="txPoSearch" type="search" autocomplete="off" placeholder="Search and select an available PO" aria-autocomplete="list" aria-expanded="false">
+  <div id="txPoSuggestions" class="po-suggestions" role="listbox" hidden></div>
+</div>
+<select id="txPo" hidden><option value="">All Available POs</option></select>
 </div>
 
 <div>
@@ -2732,6 +2738,7 @@ function renderAllOrders(){
     [String(orderTotal(p)),p.buyer,...p.items.map(i=>i.name),p.style,p.colour,p.po].forEach(v=>{if(v)suggestions.add(String(v));});
   });
   $("allOrdersSuggestions").innerHTML=[...suggestions].sort((a,b)=>a.localeCompare(b)).map(v=>'<option value="'+esc(v)+'"></option>').join("");
+  refreshSearchableSelect("allOrdersSelect");
 }
 
 function downloadOrderCalculatedReport(id){
@@ -3145,6 +3152,7 @@ function renderTransactions(){
       esc([p.po,p.buyer,p.style,p.colour].filter(Boolean).join(" — "))+
       '</option>').join("");
   poSelect.value=availablePos.some(p=>p.id===previousPo)?previousPo:"";
+  refreshSearchableSelect("txPo");
 
   const records=store.moves.map(m=>({
     m,
@@ -3781,6 +3789,67 @@ function refreshAll(){
     searchHistory();
     updatePoLock();
 }
+
+/* Searchable order/PO pickers. The hidden native selects remain the source of truth. */
+const searchableSelectConfigs={
+  allOrdersSelect:{input:"allOrdersSelectSearch",menu:"allOrdersSelectSuggestions",allLabel:"All orders",placeholder:"Search and select an order"},
+  txPo:{input:"txPoSearch",menu:"txPoSuggestions",allLabel:"All Available POs",placeholder:"Search and select an available PO"}
+};
+function refreshSearchableSelect(selectId){
+  const config=searchableSelectConfigs[selectId];
+  if(!config)return;
+  const select=$(selectId),input=$(config.input),menu=$(config.menu);
+  if(!select||!input||!menu)return;
+  const selected=select.options[select.selectedIndex];
+  input.value=select.value&&selected?selected.textContent.trim():"";
+  input.placeholder=config.placeholder;
+  menu.innerHTML="";
+}
+function setupSearchableSelect(selectId){
+  const config=searchableSelectConfigs[selectId];
+  const select=$(selectId),input=$(config.input),menu=$(config.menu);
+  if(!select||!input||!menu)return;
+  const close=()=>{menu.hidden=true;input.setAttribute("aria-expanded","false");};
+  const show=()=>{
+    const query=norm(input.value);
+    const options=[...select.options].filter(option=>
+      option.value && (!query||norm(option.textContent).includes(query))
+    );
+    menu.innerHTML=options.length
+      ?options.map(option=>'<button class="po-suggestion" type="button" role="option" data-search-select-value="'+esc(option.value)+'"><strong>'+esc(option.textContent.trim())+'</strong></button>').join("")
+      :'<div class="po-suggestion-empty">No matching saved orders.</div>';
+    menu.hidden=false;
+    input.setAttribute("aria-expanded","true");
+  };
+  input.addEventListener("focus",show);
+  input.addEventListener("input",show);
+  menu.addEventListener("pointerdown",event=>{
+    const option=event.target.closest("[data-search-select-value]");
+    if(!option)return;
+    event.preventDefault();
+    const exists=[...select.options].some(item=>item.value===option.dataset.searchSelectValue);
+    if(!exists)return;
+    select.value=option.dataset.searchSelectValue;
+    refreshSearchableSelect(selectId);
+    close();
+    select.dispatchEvent(new Event("change",{bubbles:true}));
+  });
+  input.addEventListener("keydown",event=>{
+    if(event.key==="Escape"){close();refreshSearchableSelect(selectId);}
+    if(event.key==="Enter"){
+      const first=menu.querySelector("[data-search-select-value]");
+      if(first){event.preventDefault();first.click();}
+    }
+  });
+  document.addEventListener("pointerdown",event=>{
+    if(!event.target.closest("#"+config.input)&&!event.target.closest("#"+config.menu)){
+      close();
+    }
+  });
+  select.addEventListener("change",()=>refreshSearchableSelect(selectId));
+  refreshSearchableSelect(selectId);
+}
+Object.keys(searchableSelectConfigs).forEach(setupSearchableSelect);
 
 /* ============================================
    INITIAL SESSION CHECK
