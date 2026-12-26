@@ -3981,6 +3981,9 @@ function preparePdfItemMovementLayout(){
   clone.id="pdfPrintReport";
   clone.removeAttribute("style");
 
+  // Keep Received & Delivered Activity History on screen, but exclude it from the PDF.
+  clone.querySelector(".audit-history-section")?.remove();
+
   // Highlight only the Order Quantity label, size values, and total in the PDF.
   // This is applied to the print clone, so the on-screen report is unchanged.
   clone.querySelectorAll("tr.order-row").forEach(row=>{
