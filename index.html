@@ -3966,7 +3966,7 @@ function renderHistory(){
           :[sumValues(inc.quantities||[])];
         output+=`<tr class="order-row">
           <td class="pdf-item-name">${esc(item.name)}</td><td class="pdf-item-name">${esc(incName)}</td>
-          <td>${esc(formatDate(p.date))}</td><td><b>Order Quantity</b></td>
+          <td>${esc(formatDate(p.date))}</td><td></td><td><b>Order Quantity</b></td>
           ${cells(order)}<td><b>${sumValues(order).toLocaleString()}</b></td>
         </tr>`;
         const addMovementRows=(list,totals)=>list.map(movement=>{
@@ -4010,7 +4010,7 @@ function renderHistory(){
       </tr></thead><tbody>
       <tr class="order-row">
         <td class="pdf-item-name" rowspan="${rowCount}">${esc(item.name)}</td>
-        <td>${esc(formatDate(p.date))}</td><td><b>Order Quantity</b></td>
+        <td>${esc(formatDate(p.date))}</td><td></td><td><b>Order Quantity</b></td>
         ${cells(order)}<td><b>${total(order).toLocaleString()}</b></td>
       </tr>
     `;
