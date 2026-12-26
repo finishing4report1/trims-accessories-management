@@ -1290,6 +1290,7 @@ async function getMovements(req, res) {
     const item = itemById.get(m.itemId);
     const audit = (movementHistory.get(m.$id)||[]).slice().sort((a,b)=>String(b.editedAt).localeCompare(String(a.editedAt)));
     const deliveredTo = audit.map(entry=>entry.changes?.after?.deliveredTo).find(value=>typeof value==="string"&&value.trim())||"";
+    const challanNumber = audit.map(entry=>entry.changes?.after?.challanNumber).find(value=>typeof value==="string"&&value.trim())||"";
     const po = orderById.get(m.poId);
     const poSizes = sizesByPo.get(m.poId) || [];
     const detailRows = detailsByMovement.get(m.$id) || [];
@@ -1302,7 +1303,7 @@ async function getMovements(req, res) {
       ? detailRows.map(d=>d.inciemLabel||"")
       : labels.map(()=> "");
     return {
-      id: m.$id, createdAt: m.$createdAt || "", createdBy:m.createdBy||"", createdByName:userNames.get(String(m.createdBy||"").trim())||(movementHistory.get(m.$id)||[]).find(x=>x.action==="created")?.editorName||"", updatedBy:m.updatedBy||"", updatedAt:m.updatedAt||"", deliveredTo, auditHistory:audit, poId: m.poId, itemId: m.itemId,
+      id: m.$id, createdAt: m.$createdAt || "", createdBy:m.createdBy||"", createdByName:userNames.get(String(m.createdBy||"").trim())||(movementHistory.get(m.$id)||[]).find(x=>x.action==="created")?.editorName||"", updatedBy:m.updatedBy||"", updatedAt:m.updatedAt||"", deliveredTo, challanNumber, auditHistory:audit, poId: m.poId, itemId: m.itemId,
       item: m.itemNameSnapshot || item?.itemName || "Unknown item",
       date: m.reportDate?.slice(0,10) || "",
       type: m.movementType,
@@ -1324,17 +1325,21 @@ async function updateMovement(req,res,movementId) {
   const type = clean(data.type);
   const values = data.values;
   const deliveredTo = type==="Delivered"?clean(data.deliveredTo):"";
+  const challanNumber = type==="Received"?clean(data.challanNumber):"";
   if (!validDate(date) || !["Received","Delivered"].includes(type)) {
     throw httpError(400,"Enter a valid reporting date and transaction type.");
   }
   if(type==="Delivered"&&!deliveredTo)throw httpError(400,"Enter the recipient's name for this delivery.");
+  if(type==="Received"&&!challanNumber)throw httpError(400,"Challan Number is required for every Received transaction.");
   if (!Array.isArray(values) || values.length < 1 || values.length > 100 || values.some(v=>!validMovementQuantity(v)) || values.every(v=>v===0)) {
     throw httpError(400,"Enter valid non-zero quantities.");
   }
   const db = dbClient(req);
   const movement = await db.getRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:movementId});
   const details = await listAllRows(db,TABLES.movementDetails,[Query.equal("movementId",movementId)]);
-  const beforeSnapshot={date:movement.reportDate,movementType:movement.movementType,totalQty:movement.totalQty,values:details.map(d=>({label:d.sizeLabel,inciem:d.inciemLabel||"",quantity:d.quantity}))};
+  const previousAudit=await listAllRows(db,TABLES.editHistory,[Query.equal("recordId",movementId),Query.equal("tableName","item_movements")]);
+  const previousChallan=previousAudit.map(entry=>entry.changes?.after?.challanNumber).find(value=>typeof value==="string"&&value.trim())||"";
+  const beforeSnapshot={date:movement.reportDate,movementType:movement.movementType,totalQty:movement.totalQty,challanNumber:previousChallan,values:details.map(d=>({label:d.sizeLabel,inciem:d.inciemLabel||"",quantity:d.quantity}))};
   if (details.length !== values.length) {
     throw httpError(409,"Saved quantity structure does not match this edit. No changes were made.");
   }
@@ -1355,7 +1360,7 @@ async function updateMovement(req,res,movementId) {
     await db.updateRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:detailByKey.get(keys[i]).$id,data:{quantity:values[i]}});
   }
   const totalQty = values.reduce((sum,value)=>sum+value,0);
-  const afterSnapshot={date:toDateTime(date),movementType:type,totalQty,deliveredTo,values:labels.map((label,i)=>({label,inciem:inciemLabels[i]||"",quantity:values[i]}))};
+  const afterSnapshot={date:toDateTime(date),movementType:type,totalQty,deliveredTo,challanNumber,values:labels.map((label,i)=>({label,inciem:inciemLabels[i]||"",quantity:values[i]}))};
   await db.updateRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:movementId,data:{
     reportDate:toDateTime(date),
     movementType:type,
@@ -1388,10 +1393,12 @@ async function createMovement(req, res) {
   const type = clean(data.type);
   const values = data.values;
   const deliveredTo = type==="Delivered"?clean(data.deliveredTo):"";
+  const challanNumber = type==="Received"?clean(data.challanNumber):"";
   if (!poId || !itemId || !validDate(date) || !["Received","Delivered"].includes(type)) {
     throw httpError(400, "Select a valid Purchase Order, item, date and transaction type.");
   }
   if(type==="Delivered"&&!deliveredTo)throw httpError(400,"Enter the recipient's name for this delivery.");
+  if(type==="Received"&&!challanNumber)throw httpError(400,"Challan Number is required for every Received transaction.");
   if (!Array.isArray(values) || values.length < 1 || values.length > 100 || values.some(v=>!validMovementQuantity(v)) || values.every(v=>v===0)) {
     throw httpError(400, "Enter valid non-zero quantities.");
   }
@@ -1438,7 +1445,7 @@ async function createMovement(req, res) {
       }});
     }
     await saveEditHistory(db,"item_movements",movement.$id,user,null,{
-      date:toDateTime(date),movementType:type,totalQty,deliveredTo,
+      date:toDateTime(date),movementType:type,totalQty,deliveredTo,challanNumber,
       values:labels.map((label,i)=>({label,inciem:inciemLabels[i]||"",quantity:values[i]}))
     },"created");
   } catch (err) {
