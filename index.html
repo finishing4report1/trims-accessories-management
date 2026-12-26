@@ -4090,33 +4090,45 @@ function preparePdfItemMovementLayout(){
 
     const headRow=table.querySelector("thead tr");
     if(headRow){
-      const itemHead=document.createElement("th");
-      itemHead.textContent="Item";
-      headRow.insertBefore(itemHead,headRow.firstElementChild);
-      table.style.setProperty("--pdf-size-count",String(Math.max(1,headRow.cells.length-5)));
+      const firstHeading=headRow.cells[0]?.textContent.trim()||"";
+      if(firstHeading.toLowerCase()!=="item"){
+        const itemHead=document.createElement("th");
+        itemHead.textContent="Item";
+        headRow.insertBefore(itemHead,headRow.firstElementChild);
+      }
+      const sizeCount=Math.max(1,headRow.cells.length-4);
+      let colgroup=table.querySelector("colgroup");
+      if(!colgroup){
+        colgroup=document.createElement("colgroup");
+        table.insertBefore(colgroup,table.firstChild);
+      }
+      colgroup.innerHTML="";
+      [9,7,13,...Array(sizeCount).fill(66/sizeCount),5].forEach(width=>{
+        const col=document.createElement("col");
+        col.style.width=width+"%";
+        colgroup.appendChild(col);
+      });
+      table.style.tableLayout="fixed";
     }
 
     if(body){
       const rows=[...body.rows];
-      const orderRow=rows.find(row=>/Order Quantity/i.test(row.cells[1]?.textContent||""));
-      const receivedRow=rows.find(row=>/^Total Received$/i.test(row.cells[1]?.textContent.trim()||""));
-      const balanceRow=rows.find(row=>/Balance for Receive/i.test(row.cells[1]?.textContent||""));
-
-      if(orderRow && receivedRow && balanceRow){
-        const orderValues=[...orderRow.cells].slice(2,-1).map(cell=>Number(cell.textContent.replace(/,/g,""))||0);
-        const receivedValues=[...receivedRow.cells].slice(2,-1).map(cell=>Number(cell.textContent.replace(/,/g,""))||0);
+      const cellLabel=(row,label)=>[...row.cells].findIndex(cell=>cell.textContent.trim().toLowerCase()===label.toLowerCase());
+      const orderRow=rows.find(row=>cellLabel(row,"Order Quantity")>=0);
+      const receivedRow=rows.find(row=>cellLabel(row,"Total Received")>=0);
+      const balanceRow=rows.find(row=>[...row.cells].some(cell=>/^Balance for Receive/i.test(cell.textContent.trim())));
+      if(orderRow && receivedRow && balanceRow && !rows.some(row=>row.classList.contains("order-received-percent"))){
+        const orderLabelIndex=cellLabel(orderRow,"Order Quantity");
+        const receivedLabelIndex=cellLabel(receivedRow,"Total Received");
+        const orderValues=[...orderRow.cells].slice(orderLabelIndex+1,-1).map(cell=>Number(cell.textContent.replace(/,/g,""))||0);
+        const receivedValues=[...receivedRow.cells].slice(receivedLabelIndex+1,-1).map(cell=>Number(cell.textContent.replace(/,/g,""))||0);
         const percentages=orderValues.map((qty,index)=>qty>0?((receivedValues[index]||0)/qty*100).toFixed(1)+"%":"—");
         const orderTotal=Number(orderRow.cells[orderRow.cells.length-1]?.textContent.replace(/,/g,""))||0;
         const receivedTotal=Number(receivedRow.cells[receivedRow.cells.length-1]?.textContent.replace(/,/g,""))||0;
         percentages.push(orderTotal>0?(receivedTotal/orderTotal*100).toFixed(1)+"%":"—");
-
         const percentRow=document.createElement("tr");
         percentRow.className="order-received-percent";
-        const dateCell=document.createElement("td");
-        dateCell.textContent="";
-        const labelCell=document.createElement("td");
-        labelCell.textContent="ORDER VS. RECEIVED (%)";
-        percentRow.append(dateCell,labelCell);
+        percentRow.innerHTML="<td></td><td>ORDER VS. RECEIVED (%)</td>";
         percentages.forEach(value=>{
           const cell=document.createElement("td");
           cell.textContent=value;
@@ -4124,9 +4136,9 @@ function preparePdfItemMovementLayout(){
         });
         balanceRow.after(percentRow);
       }
-
       const allRows=[...body.rows];
-      if(allRows.length){
+      const firstItemCell=allRows[0]?.querySelector(".pdf-item-name");
+      if(allRows.length&&!firstItemCell){
         const itemCell=document.createElement("td");
         itemCell.className="pdf-item-name";
         itemCell.textContent=itemName;
@@ -4268,11 +4280,6 @@ async function downloadCalculatedReportPdf(order){
       #pdfPrintReport table{width:100%!important;max-width:100%!important;table-layout:auto!important;border-collapse:collapse!important;font-size:8.5pt!important;break-inside:auto!important;page-break-inside:auto!important}
       #pdfPrintReport th,#pdfPrintReport td{padding:4px 3px!important;white-space:normal!important;overflow-wrap:anywhere!important;border:1px solid #cbd5e1!important;text-align:center!important;vertical-align:middle!important;color:#172b45!important}
       #pdfPrintReport .item-movement-table:not(.inciem-report-table){table-layout:fixed!important}
-      #pdfPrintReport .item-movement-table:not(.inciem-report-table) th:first-child,#pdfPrintReport .item-movement-table:not(.inciem-report-table) td:first-child{width:9%!important}
-      #pdfPrintReport .item-movement-table:not(.inciem-report-table) th:nth-child(2),#pdfPrintReport .item-movement-table:not(.inciem-report-table) td:nth-child(2){width:7%!important}
-      #pdfPrintReport .item-movement-table:not(.inciem-report-table) th:nth-child(3),#pdfPrintReport .item-movement-table:not(.inciem-report-table) td:nth-child(3){width:13%!important}
-      #pdfPrintReport .item-movement-table:not(.inciem-report-table) th:last-child,#pdfPrintReport .item-movement-table:not(.inciem-report-table) td:last-child{width:5%!important}
-      #pdfPrintReport .item-movement-table:not(.inciem-report-table) th:nth-child(n+4):not(:last-child),#pdfPrintReport .item-movement-table:not(.inciem-report-table) td:nth-child(n+4):not(:last-child){width:calc(66% / var(--pdf-size-count, 10))!important}
       #pdfPrintReport .pdf-delivery-meta{display:block!important;font-size:6.5pt!important;line-height:1.2!important;margin-top:2px!important}
       #pdfPrintReport th{background:#e7edf5!important;color:#203a59!important;font-weight:800!important}
       #pdfPrintReport tbody tr:first-child td{background:#f3f6fb!important}
