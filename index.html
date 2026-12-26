@@ -350,6 +350,7 @@ td input{min-width:78px;padding:8px}
 }
 @page{size:A4 portrait;margin:0.2in}
 @media print{
+  #printArea table th,#printArea table td{font-size:9pt!important}
   html,body{width:100%;min-width:0;margin:0!important;padding:0!important;background:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .sidebar,.top,.no-print,.filters,.auth,.warning{display:none!important}
   .shell,.main,.content{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
@@ -4378,6 +4379,8 @@ function preparePdfItemMovementLayout(){
     #pdfPrintReport .inciem-report-table{display:table!important;table-layout:fixed!important;width:100%!important;min-width:0!important;max-width:100%!important}
     #pdfPrintReport .inciem-report-table colgroup{display:table-column-group!important}
     #pdfPrintReport .inciem-report-table th,#pdfPrintReport .inciem-report-table td{font-size:9pt!important;padding:3px 2px!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;line-height:1.2!important;height:auto!important;min-width:0!important}
+    /* Final rule: every table cell in every Calculated Quantity print variant is 9 pt. */
+    #pdfPrintReport table th,#pdfPrintReport table td{font-size:9pt!important}
     #pdfPrintReport .inciem-report-table th:nth-child(4),#pdfPrintReport .inciem-report-table td:nth-child(4){text-align:center!important}
     #pdfPrintReport .inciem-report-table th:nth-child(5),#pdfPrintReport .inciem-report-table td:nth-child(5){text-align:left!important}
     #pdfPrintReport .audit-history-section,#pdfPrintReport .audit-summary,#pdfPrintReport p.muted{display:none!important}
