@@ -3931,9 +3931,9 @@ function renderHistory(){
           <td></td><td></td><td></td><td></td><td>${label}</td>${cells(values)}<td>${sumValues(values).toLocaleString()}</td>
         </tr>
       `;
-      const inciemSizeColWidth=(75/headers.length).toFixed(3);
+      const inciemSizeColWidth=(67/headers.length).toFixed(3);
       const inciemColGroup=`<colgroup>
-        <col style="width:5%"><col style="width:4%"><col style="width:4%"><col style="width:10%">
+        <col style="width:5%"><col style="width:4%"><col style="width:4%"><col style="width:8%"><col style="width:10%">
         ${headers.map(()=>`<col style="width:${inciemSizeColWidth}%">`).join("")}
         <col style="width:2%">
       </colgroup>`;
