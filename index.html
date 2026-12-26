@@ -4265,6 +4265,9 @@ async function downloadCalculatedReportPdf(order){
       #pdfPrintReport p.muted{display:none!important}
     `;
     report.prepend(pdfStyle);
+    report.style.display="block";
+    report.style.visibility="visible";
+    report.style.position="relative";
     report.style.width="1080px";
     report.style.maxWidth="1080px";
     report.style.boxSizing="border-box";
@@ -4280,8 +4283,6 @@ async function downloadCalculatedReportPdf(order){
         logging:false,
         width:1080,
         windowWidth:1080,
-        windowHeight:Math.max(1080,report.scrollHeight),
-        height:report.scrollHeight,
         scrollX:0,
         scrollY:0
       },
