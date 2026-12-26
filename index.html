@@ -3984,8 +3984,12 @@ function preparePdfItemMovementLayout(){
   clone.id="pdfPrintReport";
   clone.removeAttribute("style");
 
-  // Keep Received & Delivered Activity History on screen, but exclude it from the PDF.
+  // PDF should show only order identity and movement quantities, not audit metadata.
   clone.querySelector(".audit-history-section")?.remove();
+  clone.querySelectorAll(".audit-summary").forEach(node=>node.remove());
+  clone.querySelectorAll(".reportTitle p").forEach(node=>{
+    if(/quantity calculation/i.test(node.textContent||""))node.remove();
+  });
 
   // Highlight only the Order Quantity label, size values, and total in the PDF.
   // This is applied to the print clone, so the on-screen report is unchanged.
@@ -4136,6 +4140,33 @@ function preparePdfItemMovementLayout(){
     }
   });
 
+  // Add a compact report heading and PO identity to every table header.
+  // Thead rows repeat naturally when a long table continues onto another PDF page.
+  const reportTitle=clone.querySelector(".reportTitle h2")?.textContent?.trim()||"Trims & Accessories Item Movement Report";
+  const meta=[...clone.querySelectorAll(".report-meta span")].map(node=>node.textContent.trim()).join("  |  ");
+  clone.querySelectorAll("table").forEach(table=>{
+    let thead=table.querySelector("thead");
+    if(!thead){
+      thead=document.createElement("thead");
+      table.insertBefore(thead,table.firstChild);
+    }
+    const columnCount=Math.max(1,table.querySelector("tr")?.cells.length||1);
+    const titleRow=document.createElement("tr");
+    titleRow.className="pdf-repeating-report-title";
+    const titleCell=document.createElement("th");
+    titleCell.colSpan=columnCount;
+    titleCell.textContent=reportTitle;
+    titleRow.appendChild(titleCell);
+    const metaRow=document.createElement("tr");
+    metaRow.className="pdf-repeating-report-meta";
+    const metaCell=document.createElement("th");
+    metaCell.colSpan=columnCount;
+    metaCell.textContent=meta;
+    metaRow.appendChild(metaCell);
+    thead.insertBefore(metaRow,thead.firstChild);
+    thead.insertBefore(titleRow,thead.firstChild);
+  });
+
   printArea.appendChild(clone);
 }
 
@@ -4183,6 +4214,9 @@ async function downloadCalculatedReportPdf(order){
       #pdfPrintReport .tablewrap{display:block!important;width:100%!important;max-width:100%!important;overflow:visible!important;margin:0 0 7px!important;box-sizing:border-box!important;break-inside:auto!important;page-break-inside:auto!important}
       #pdfPrintReport table{width:100%!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:10px!important;break-inside:auto!important;page-break-inside:auto!important}
       #pdfPrintReport th,#pdfPrintReport td{padding:4px 3px!important;border:1px solid #aeb9c6!important;text-align:center!important;vertical-align:middle!important;line-height:1.2!important;white-space:normal!important;overflow-wrap:anywhere!important;color:#172b45!important}
+      #pdfPrintReport thead{display:table-header-group!important}
+      #pdfPrintReport .pdf-repeating-report-title th{background:#d8e1ed!important;color:#17324e!important;font-size:12px!important;font-weight:800!important;text-align:center!important;padding:5px!important}
+      #pdfPrintReport .pdf-repeating-report-meta th{background:#edf3fc!important;color:#263d59!important;font-size:9px!important;font-weight:700!important;text-align:center!important;padding:3px!important}
       #pdfPrintReport th{background:#e8edf4!important;color:#243b57!important;font-weight:800!important}
       #pdfPrintReport tbody tr{break-inside:auto!important;page-break-inside:auto!important}
       #pdfPrintReport .inciem-report-table th,#pdfPrintReport .inciem-report-table td{font-size:8px!important;padding:3px 2px!important;white-space:nowrap!important;overflow:hidden!important;overflow-wrap:normal!important}
