@@ -264,6 +264,16 @@ td input{min-width:78px;padding:8px}
 #reportBody .item-movement-table tr.order-received-percent td.summary-label-cell{
   width:auto!important;min-width:0!important;max-width:none!important
 }
+/* INSEAM summary labels occupy the five descriptive columns visually.
+   Expand the Type cell leftward over the four intentionally empty cells;
+   its right edge stays before the first size value. Screen only. */
+#reportBody .inciem-report-table td.summary-label-cell{
+  position:relative!important;z-index:2!important;
+  width:310%!important;min-width:310%!important;max-width:310%!important;
+  left:-210%!important;white-space:normal!important;
+  overflow-wrap:anywhere!important;word-break:normal!important;
+  box-sizing:border-box!important
+}
 #reportBody .item-movement-table:not(.inciem-report-table) th:first-child,
 #reportBody .item-movement-table:not(.inciem-report-table) td:first-child{width:10%}
 #reportBody .item-movement-table:not(.inciem-report-table) th:nth-child(2),
@@ -3963,7 +3973,7 @@ function renderHistory(){
       const sumValues=values=>values.reduce((a,b)=>a+b,0);
       const reportRow=(label,values,extraClass="")=>`
         <tr class="subtotal ${extraClass}">
-          <td></td><td></td><td></td><td></td><td>${label}</td>${cells(values)}<td>${sumValues(values).toLocaleString()}</td>
+          <td></td><td></td><td></td><td></td><td class="summary-label-cell">${label}</td>${cells(values)}<td>${sumValues(values).toLocaleString()}</td>
         </tr>
       `;
       const inciemSizeColWidth=(67/headers.length).toFixed(3);
@@ -4010,7 +4020,7 @@ function renderHistory(){
         output+=reportRow("Receive Balance (+ / -)",received.map((v,i)=>v-order[i]),"balance-row");
         const percentages=order.map((qty,index)=>qty>0?(received[index]/qty*100).toFixed(1)+"%":"—");
         percentages.push(sumValues(order)>0?(sumValues(received)/sumValues(order)*100).toFixed(1)+"%":"—");
-        output+=`<tr class="order-received-percent"><td></td><td></td><td></td><td></td><td>Order vs Received (%)</td>
+        output+=`<tr class="order-received-percent"><td></td><td></td><td></td><td></td><td class="summary-label-cell">Order vs Received (%)</td>
           ${percentages.map(value=>`<td>${value}</td>`).join("")}</tr>`;
         output+=addMovementRows(deliveredMoves,delivered);
         output+=reportRow("Total Delivered",delivered);
