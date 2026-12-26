@@ -4238,16 +4238,27 @@ function preparePdfItemMovementLayout(){
     const rows=[...body.rows];
     if(!rows.length)return;
     const firstItem=rows[0].cells[0];
-    if(firstItem && firstItem.classList.contains("pdf-item-name")){
-      const itemLabel=firstItem.textContent.trim();
-      firstItem.rowSpan=1;
-      rows.slice(1).forEach(row=>{
-        const copy=firstItem.cloneNode(true);
-        copy.rowSpan=1;
-        copy.textContent=itemLabel;
-        row.insertBefore(copy,row.firstElementChild);
-      });
-    }
+    if(!firstItem || !firstItem.classList.contains("pdf-item-name"))return;
+    const itemLabel=firstItem.textContent.trim();
+    firstItem.rowSpan=1;
+    rows.slice(1).forEach(row=>{
+      if(body.closest("table")?.classList.contains("inciem-report-table")){
+        // INSEAM rows already reserve their first cell for Item and second
+        // for INSEAM. Fill that existing cell; inserting another cell shifts
+        // Date, Challan, Type and every size one column to the right.
+        const itemCell=row.cells[0];
+        if(itemCell){
+          itemCell.textContent=itemLabel;
+          itemCell.classList.add("pdf-item-name");
+          itemCell.rowSpan=1;
+        }
+        return;
+      }
+      const copy=firstItem.cloneNode(true);
+      copy.rowSpan=1;
+      copy.textContent=itemLabel;
+      row.insertBefore(copy,row.firstElementChild);
+    });
   });
 
   // Add a compact report heading and PO identity to every table header.
@@ -4353,7 +4364,7 @@ function preparePdfItemMovementLayout(){
     #pdfPrintReport table{break-inside:auto!important;page-break-inside:auto!important}
     #pdfPrintReport thead{display:table-header-group!important}
     #pdfPrintReport tbody{display:table-row-group!important}
-    #pdfPrintReport tr{break-inside:auto!important;page-break-inside:auto!important}
+    #pdfPrintReport tr{break-inside:avoid!important;page-break-inside:avoid!important}
     #pdfPrintReport .pdf-item-name{background:#dcefdc!important;font-weight:700!important;white-space:normal!important}
     #pdfPrintReport tr.pdf-order-row td{font-weight:700!important}
     #pdfPrintReport tr.pdf-total-row td{background:#eaf5e7!important;font-weight:700!important;border-top:2px solid #849b84!important}
