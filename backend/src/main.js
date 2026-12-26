@@ -710,6 +710,7 @@ async function getPurchaseOrders(req, res) {
       inciemData: (()=>{try{return order.inciemData?JSON.parse(order.inciemData):null;}catch{return null;}})(),
 
       createdBy: order.createdBy,
+      createdByName: (historyByOrder.get(order.$id)||[]).find(x=>x.action==="created")?.editorName||"",
       createdAt: order.$createdAt || "",
       auditHistory: (historyByOrder.get(order.$id)||[]).sort((a,b)=>String(b.editedAt).localeCompare(String(a.editedAt))),
       sizes: related.sizes.map(s => ({
@@ -1262,7 +1263,7 @@ async function getMovements(req, res) {
       ? detailRows.map(d=>d.inciemLabel||"")
       : labels.map(()=> "");
     return {
-      id: m.$id, createdAt: m.$createdAt || "", createdBy:m.createdBy||"", createdByName:"", updatedBy:m.updatedBy||"", updatedAt:m.updatedAt||"", auditHistory:(movementHistory.get(m.$id)||[]).sort((a,b)=>String(b.editedAt).localeCompare(String(a.editedAt))), poId: m.poId, itemId: m.itemId,
+      id: m.$id, createdAt: m.$createdAt || "", createdBy:m.createdBy||"", createdByName:(movementHistory.get(m.$id)||[]).find(x=>x.action==="created")?.editorName||"", updatedBy:m.updatedBy||"", updatedAt:m.updatedAt||"", auditHistory:(movementHistory.get(m.$id)||[]).sort((a,b)=>String(b.editedAt).localeCompare(String(a.editedAt))), poId: m.poId, itemId: m.itemId,
       item: m.itemNameSnapshot || item?.itemName || "Unknown item",
       date: m.reportDate?.slice(0,10) || "",
       type: m.movementType,
