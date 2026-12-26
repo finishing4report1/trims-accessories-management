@@ -4381,7 +4381,7 @@ function preparePdfItemMovementLayout(){
     #pdfPrintReport .inciem-report-table th:nth-child(4),#pdfPrintReport .inciem-report-table td:nth-child(4){text-align:center!important}
     #pdfPrintReport .inciem-report-table th:nth-child(5),#pdfPrintReport .inciem-report-table td:nth-child(5){text-align:left!important}
     #pdfPrintReport .audit-history-section,#pdfPrintReport .audit-summary,#pdfPrintReport p.muted{display:none!important}
-    @media print{@page{size:A4 landscape;margin:0.75in 0.7in}#pdfPrintReport{width:100%!important;max-width:100%!important}}
+    @media print{@page{size:A4 portrait;margin:0.2in}#pdfPrintReport{width:100%!important;max-width:100%!important}#pdfPrintReport th,#pdfPrintReport td{padding:7px 3px!important;min-height:0.38in!important}#pdfPrintReport .inciem-report-table th,#pdfPrintReport .inciem-report-table td{padding:7px 3px!important;min-height:0.38in!important}}
   `;
   clone.appendChild(templateStyle);
 
