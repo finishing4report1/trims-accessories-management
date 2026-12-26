@@ -232,7 +232,7 @@ td input{min-width:78px;padding:8px}
 .movement-summary .summary-total{font-weight:800;background:#edf5ff}
 @media(max-width:680px){.movement-summary{padding:10px}.movement-summary table{font-size:12px}.movement-summary th,.movement-summary td{padding:8px 7px}}
 
-.audit-summary{margin:12px 0;padding:11px 13px;background:#f5f8fd;border:1px solid #d9e3f0;border-radius:9px;font-size:12px;line-height:1.6;white-space:normal}.audit-summary details{margin-top:7px}.audit-summary summary{cursor:pointer;color:#2458ad;font-weight:700}.audit-list{margin:8px 0 0;padding-left:22px}.audit-list li{padding:7px 0;border-bottom:1px solid #e4eaf2}.audit-list li:last-child{border-bottom:0}.audit-list small{color:#66758a}
+.audit-history-section{margin-top:22px;padding:14px;border:1px solid #d9e3f0;border-radius:11px;background:#fff}.audit-movement{padding:10px 0;border-bottom:1px solid #e4eaf2}.audit-movement:last-child{border-bottom:0}.audit-movement>.audit-summary{margin-bottom:4px}.audit-summary{margin:12px 0;padding:11px 13px;background:#f5f8fd;border:1px solid #d9e3f0;border-radius:9px;font-size:12px;line-height:1.6;white-space:normal}.audit-summary details{margin-top:7px}.audit-summary summary{cursor:pointer;color:#2458ad;font-weight:700}.audit-list{margin:8px 0 0;padding-left:22px}.audit-list li{padding:7px 0;border-bottom:1px solid #e4eaf2}.audit-list li:last-child{border-bottom:0}.audit-list small{color:#66758a}
 .pill{
   background:#e7f7ed;
   color:#127b50;
@@ -3948,6 +3948,14 @@ function renderHistory(){
     </p>
   `;
 
+  const historyMoves=store.moves.filter(m=>m.poId===p.id).sort((a,b)=>String(b.createdAt||"").localeCompare(String(a.createdAt||"")));
+  output+='<section class="audit-history-section"><h2>Received & Delivered Activity History</h2>';
+  if(!historyMoves.length){
+    output+='<p class="muted">No saved Received / Delivered activity found.</p>';
+  }else{
+    output+=historyMoves.map(m=>'<div class="audit-movement"><b>'+esc(m.item)+' · '+esc(m.type)+'</b><div class="muted">Reporting date: '+esc(formatDate(m.date))+' · Total: '+Number(m.values.reduce((a,b)=>a+b,0)).toLocaleString()+'</div>'+auditSummary(m.createdByName,m.createdAt,m.auditHistory)+'</div>').join("");
+  }
+  output+='</section>';
   $("reportBody").innerHTML=output;
 }
 /* ============================================
