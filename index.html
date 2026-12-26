@@ -4152,9 +4152,12 @@ function preparePdfItemMovementLayout(){
     // INSEAM tables already contain the Item column and all six label columns.
     // Do not inject a second Item column or run the legacy column-index logic.
     if(table.classList.contains("inciem-report-table")){
-      // Apply the requested PDF-only column proportions. The on-screen report
-      // keeps its own widths; only this cloned print table is adjusted.
-      applyExcelColumnWidths(table,headers.length,true);
+      // Derive the size count from this table's own header row. The
+      // renderHistory-local "headers" variable is not available in this scope.
+      const inseamHeader=table.querySelector("thead tr");
+      const inseamSizeCount=Math.max(1,(inseamHeader?.cells.length||7)-6);
+      // Apply the requested PDF-only INSEAM column proportions.
+      applyExcelColumnWidths(table,inseamSizeCount,true);
       if(body && activePdfReportType==="Received"){
         [...body.rows].forEach(row=>{
           const typeLabel=row.cells[3]?.textContent.trim()||"";
