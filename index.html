@@ -3855,7 +3855,7 @@ function renderHistory(){
         </tr>`;
         const addMovementRows=(list,totals)=>list.map(movement=>{
           const enteredBy=String(movement.createdByName||"").replace(/\s*\([A-Za-z][A-Za-z0-9_-]*\d[A-Za-z0-9_-]*\)\s*$/,"").trim()||"Account name unavailable";
-          const receivedBy=movement.type==="Received"?'<small class="pdf-received-by">Entered by: '+esc(enteredBy)+'</small>':"";
+          const receivedBy=movement.type==="Received"?'<small class="pdf-received-by">'+esc(enteredBy)+'</small>':"";
           const values=inciemValues(movement,incName);
           if(!values.some(value=>value!==0))return "";
           values.forEach((value,index)=>totals[index]+=value);
@@ -3899,7 +3899,7 @@ function renderHistory(){
 
     const movementRows=(list,valuesTotal)=>list.map(movement=>{
       const enteredBy=String(movement.createdByName||"").replace(/\s*\([A-Za-z][A-Za-z0-9_-]*\d[A-Za-z0-9_-]*\)\s*$/,"").trim()||"Account name unavailable";
-      const receivedBy=movement.type==="Received"?'<small class="pdf-received-by">Entered by: '+esc(enteredBy)+'</small>':"";
+      const receivedBy=movement.type==="Received"?'<small class="pdf-received-by">'+esc(enteredBy)+'</small>':"";
       const hasInseam=Array.isArray(movement.inciemLabels)&&movement.inciemLabels.some(Boolean);
       if(hasInseam){
         const names=[...new Set(movement.inciemLabels.filter(Boolean))];
