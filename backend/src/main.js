@@ -307,10 +307,29 @@ async function listUserNameMap(req) {
     if(cursor)queries.push(Query.cursorAfter(cursor));
     const page=await usersApi.list({queries});
     const batch=Array.isArray(page.users)?page.users:[];
-    for(const user of batch)map.set(user.$id,user.name||"");
+    for(const user of batch)map.set(user.$id,String(user.name||"").trim());
     if(batch.length<100)break;
     cursor=batch[batch.length-1].$id;
   } while(cursor && map.size<10000);
+  return map;
+}
+
+// Resolve the exact creator IDs stored on transactions as well as the user list.
+// This avoids assumptions about username formats (for example, fin001/fin002).
+async function resolveUserNameMap(req,userIds=[]) {
+  const usersApi=new Users(createAdminClient(req));
+  const map=await listUserNameMap(req);
+  const missing=[...new Set(userIds.map(id=>String(id||"").trim()).filter(Boolean))]
+    .filter(id=>!map.get(id));
+  await Promise.all(missing.map(async userId=>{
+    try {
+      const user=await usersApi.get({userId});
+      const name=String(user.name||"").trim();
+      if(name)map.set(userId,name);
+    } catch {
+      // Deleted/legacy/non-auth IDs are left for the saved audit-name fallback.
+    }
+  }));
   return map;
 }
 
@@ -1239,13 +1258,13 @@ RECEIVED / DELIVERED CLOUD TRANSACTIONS
 async function getMovements(req, res) {
   await authenticate(req, ["admin", "reporter", "viewer"]);
   const db = dbClient(req);
-  const [movements, orders, items, sizes, userNames] = await Promise.all([
+  const [movements, orders, items, sizes] = await Promise.all([
     listAllRows(db, TABLES.movements),
     listAllRows(db, TABLES.orders),
     listAllRows(db, TABLES.items),
-    listAllRows(db, TABLES.sizes),
-    listUserNameMap(req)
+    listAllRows(db, TABLES.sizes)
   ]);
+  const userNames=await resolveUserNameMap(req,movements.map(m=>m.createdBy));
   const details = await listAllRows(db, TABLES.movementDetails);
   const auditRows = await listAllRows(db,TABLES.history);
   const movementHistory = new Map();
@@ -1281,7 +1300,7 @@ async function getMovements(req, res) {
       ? detailRows.map(d=>d.inciemLabel||"")
       : labels.map(()=> "");
     return {
-      id: m.$id, createdAt: m.$createdAt || "", createdBy:m.createdBy||"", createdByName:(movementHistory.get(m.$id)||[]).find(x=>x.action==="created")?.editorName||userNames.get(m.createdBy)||"", updatedBy:m.updatedBy||"", updatedAt:m.updatedAt||"", auditHistory:(movementHistory.get(m.$id)||[]).sort((a,b)=>String(b.editedAt).localeCompare(String(a.editedAt))), poId: m.poId, itemId: m.itemId,
+      id: m.$id, createdAt: m.$createdAt || "", createdBy:m.createdBy||"", createdByName:userNames.get(String(m.createdBy||"").trim())||(movementHistory.get(m.$id)||[]).find(x=>x.action==="created")?.editorName||"", updatedBy:m.updatedBy||"", updatedAt:m.updatedAt||"", auditHistory:(movementHistory.get(m.$id)||[]).sort((a,b)=>String(b.editedAt).localeCompare(String(a.editedAt))), poId: m.poId, itemId: m.itemId,
       item: m.itemNameSnapshot || item?.itemName || "Unknown item",
       date: m.reportDate?.slice(0,10) || "",
       type: m.movementType,
