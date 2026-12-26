@@ -232,7 +232,7 @@ td input{min-width:78px;padding:8px}
 .movement-summary .summary-total{font-weight:800;background:#edf5ff}
 @media(max-width:680px){.movement-summary{padding:10px}.movement-summary table{font-size:12px}.movement-summary th,.movement-summary td{padding:8px 7px}}
 
-.audit-history-section{margin-top:22px;padding:14px;border:1px solid #d9e3f0;border-radius:11px;background:#fff}.audit-movement{padding:10px 0;border-bottom:1px solid #e4eaf2}.audit-movement:last-child{border-bottom:0}.audit-movement>.audit-summary{margin-bottom:4px}.audit-summary{margin:12px 0;padding:11px 13px;background:#f5f8fd;border:1px solid #d9e3f0;border-radius:9px;font-size:12px;line-height:1.6;white-space:normal}.audit-summary details{margin-top:7px}.audit-summary summary{cursor:pointer;color:#2458ad;font-weight:700}.audit-list{margin:8px 0 0;padding-left:22px}.audit-list li{padding:7px 0;border-bottom:1px solid #e4eaf2}.audit-list li:last-child{border-bottom:0}.audit-list small{color:#66758a}
+.pdf-received-by{display:none}.audit-history-section{margin-top:22px;padding:14px;border:1px solid #d9e3f0;border-radius:11px;background:#fff}.audit-movement{padding:10px 0;border-bottom:1px solid #e4eaf2}.audit-movement:last-child{border-bottom:0}.audit-movement>.audit-summary{margin-bottom:4px}.audit-summary{margin:12px 0;padding:11px 13px;background:#f5f8fd;border:1px solid #d9e3f0;border-radius:9px;font-size:12px;line-height:1.6;white-space:normal}.audit-summary details{margin-top:7px}.audit-summary summary{cursor:pointer;color:#2458ad;font-weight:700}.audit-list{margin:8px 0 0;padding-left:22px}.audit-list li{padding:7px 0;border-bottom:1px solid #e4eaf2}.audit-list li:last-child{border-bottom:0}.audit-list small{color:#66758a}
 .pill{
   background:#e7f7ed;
   color:#127b50;
@@ -366,6 +366,7 @@ td input{min-width:78px;padding:8px}
   #reportBody .note{background:#f3f6fb!important;border:1px solid #d4deeb!important}
   #reportBody{display:none!important}
   #pdfPrintReport{display:block!important;width:100%!important;max-width:100%!important}
+  #pdfPrintReport .pdf-received-by{display:block!important;font-size:6.5pt!important;font-weight:600!important;color:#34445b!important;margin-top:2px!important}
   #pdfPrintReport .reportTitle{background:#d8d8d8!important;color:#172f4d!important;border:1px solid #777!important;padding:5px 7px!important;margin:0 0 5px!important;text-align:center!important;break-inside:avoid}
   #pdfPrintReport .reportTitle h2{font-size:16pt!important;margin:0 0 3px!important}
   #pdfPrintReport .reportTitle>p{display:none!important}
@@ -3853,11 +3854,13 @@ function renderHistory(){
           ${cells(order)}<td><b>${sumValues(order).toLocaleString()}</b></td>
         </tr>`;
         const addMovementRows=(list,totals)=>list.map(movement=>{
+          const enteredBy=movement.createdByName||movement.createdBy||"Account name unavailable";
+          const receivedBy=movement.type==="Received"?'<small class="pdf-received-by">Entered by: '+esc(enteredBy)+'</small>':"";
           const values=inciemValues(movement,incName);
           if(!values.some(value=>value!==0))return "";
           values.forEach((value,index)=>totals[index]+=value);
           return `<tr><td></td><td></td><td>${esc(formatDate(movement.date))}</td>
-            <td>${esc(movement.type)}</td>${cells(values)}<td>${sumValues(values).toLocaleString()}</td></tr>`;
+            <td>${esc(movement.type)}${receivedBy}</td>${cells(values)}<td>${sumValues(values).toLocaleString()}</td></tr>`;
         }).join("");
         const received= headers.map(()=>0);
         const delivered=headers.map(()=>0);
@@ -3895,6 +3898,8 @@ function renderHistory(){
     `;
 
     const movementRows=(list,valuesTotal)=>list.map(movement=>{
+      const enteredBy=movement.createdByName||movement.createdBy||"Account name unavailable";
+      const receivedBy=movement.type==="Received"?'<small class="pdf-received-by">Entered by: '+esc(enteredBy)+'</small>':"";
       const hasInseam=Array.isArray(movement.inciemLabels)&&movement.inciemLabels.some(Boolean);
       if(hasInseam){
         const names=[...new Set(movement.inciemLabels.filter(Boolean))];
@@ -3902,14 +3907,14 @@ function renderHistory(){
           const values=headers.map(size=>movement.values.reduce((sum,value,index)=>
             sum+(movement.inciemLabels[index]===name&&movement.labels[index]===size?value:0),0));
           values.forEach((value,index)=>{valuesTotal[index]+=value;});
-          return `<tr><td>${esc(formatDate(movement.date))}</td><td>${esc(movement.type+" — "+name)}</td>
+          return `<tr><td>${esc(formatDate(movement.date))}</td><td>${esc(movement.type+" — "+name)}${receivedBy}</td>
             ${cells(values)}<td>${total(values).toLocaleString()}</td></tr>`;
         }).join("");
       }
       const values=headers.map(size=>movement.values.reduce((sum,value,index)=>
         sum+((movement.labels?.[index]||headers[index])===size?value:0),0));
       values.forEach((value,index)=>{valuesTotal[index]+=value;});
-      return `<tr><td>${esc(formatDate(movement.date))}</td><td>${esc(movement.type)}</td>
+      return `<tr><td>${esc(formatDate(movement.date))}</td><td>${esc(movement.type)}${receivedBy}</td>
         ${cells(values)}<td>${total(values).toLocaleString()}</td></tr>`;
     }).join("");
 
