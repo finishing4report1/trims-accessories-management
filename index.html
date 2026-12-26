@@ -4099,8 +4099,8 @@ function preparePdfItemMovementLayout(){
       const isInseam=row.closest("table")?.classList.contains("inciem-report-table");
       const typeText=(row.cells[isInseam?4:3]?.textContent||"").trim();
       const label=cells.find(value=>/^(Order Quantity|Total Received|Receive Balance|Balance for Receive|Order vs Received|ORDER VS\\. RECEIVED|Total Delivered|Balance for Delivery)/i.test(value))||"";
-      const received=/^Received(?:\\b|\\s|—|-)/i.test(typeText);
-      const delivered=/^Delivered(?:\\b|\\s|—|-)/i.test(typeText);
+      const received=/^Received/i.test(typeText);
+      const delivered=/^Delivered/i.test(typeText);
       if(activePdfReportType==="Received" &&
         (delivered || /^Total Delivered$/i.test(label) || /^Balance for Delivery/i.test(label))){
         row.remove();
