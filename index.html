@@ -4317,6 +4317,43 @@ function preparePdfItemMovementLayout(){
     thead.insertBefore(titleRow,thead.firstChild);
   });
 
+  // Apply the uploaded Excel workbook's three report-sheet visual rules to
+  // every print/download clone, without changing the on-screen report.
+  clone.querySelectorAll("table").forEach(table=>{
+    table.querySelectorAll("tbody tr").forEach(row=>{
+      const labels=[...row.cells].map(cell=>cell.textContent.trim());
+      const label=labels.find(value=>
+        /^(Order Quantity|Total Received|Receive Balance|Order vs Received|Total Delivered|Balance for Delivery)/i.test(value)
+      )||"";
+      if(/^Order Quantity$/i.test(label))row.classList.add("pdf-order-row");
+      if(/^Total Received$/i.test(label)||/^Total Delivered$/i.test(label))row.classList.add("pdf-total-row");
+      if(/^Receive Balance/i.test(label))row.classList.add("pdf-receive-balance-row");
+      if(/^Order vs Received/i.test(label))row.classList.add("pdf-percent-row");
+      if(/^Balance for Delivery/i.test(label))row.classList.add("pdf-delivery-balance-row");
+      if(labels.some(value=>/^Delivered to:/i.test(value)))row.classList.add("pdf-delivered-to-row");
+    });
+  });
+  const templateStyle=document.createElement("style");
+  templateStyle.textContent=`
+    #pdfPrintReport{font-family:"Aptos Narrow","Arial Narrow",Arial,sans-serif!important;color:#1a2d46!important;background:#fff!important}
+    #pdfPrintReport .reportTitle{background:#fff!important;color:#1a2d46!important;border:0!important;border-radius:0!important;padding:0 0 4px!important;margin:0 0 4px!important;text-align:center!important}
+    #pdfPrintReport .reportTitle h2{font-size:22pt!important;font-weight:700!important;line-height:1.1!important;margin:0 0 5px!important;color:#1a2d46!important}
+    #pdfPrintReport .report-meta{display:grid!important;grid-template-columns:1fr 1fr!important;gap:2px 10px!important}
+    #pdfPrintReport .report-meta span{background:#fff!important;border:0!important;color:#1a2d46!important;font-size:10pt!important;font-weight:700!important;text-align:center!important;padding:2px!important;white-space:normal!important}
+    #pdfPrintReport table{border-collapse:collapse!important;font-family:"Aptos Narrow","Arial Narrow",Arial,sans-serif!important}
+    #pdfPrintReport th{background:#dcefdc!important;color:#1a2d46!important;font-size:9pt!important;font-weight:700!important;border:1px solid #9eaf9e!important}
+    #pdfPrintReport td{border:1px solid #aeb9ae!important;color:#1a2d46!important;font-size:9pt!important}
+    #pdfPrintReport .pdf-item-name{background:#dcefdc!important;font-weight:700!important}
+    #pdfPrintReport tr.pdf-order-row td{font-weight:700!important}
+    #pdfPrintReport tr.pdf-total-row td{background:#eaf5e7!important;font-weight:700!important;border-top:2px solid #849b84!important}
+    #pdfPrintReport tr.pdf-receive-balance-row td{background:#ffff00!important;color:#111!important;font-weight:700!important}
+    #pdfPrintReport tr.pdf-percent-row td{font-weight:700!important}
+    #pdfPrintReport tr.pdf-delivery-balance-row td{background:#fddfe2!important;color:#1a2d46!important;font-weight:700!important}
+    #pdfPrintReport tr.pdf-delivered-to-row td{font-size:7.5pt!important}
+    #pdfPrintReport .pdf-received-by{font-size:7.5pt!important}
+  `;
+  clone.appendChild(templateStyle);
+
   printArea.appendChild(clone);
 }
 
