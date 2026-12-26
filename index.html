@@ -254,6 +254,16 @@ td input{min-width:78px;padding:8px}
 #reportBody .item-movement-table .summary-label-cell{
   white-space:normal;overflow-wrap:anywhere;text-align:left;padding-left:8px
 }
+/* Screen-only: summary rows use colspan across the three descriptive columns.
+   Override ordinary first-column widths so the label receives the full span. */
+#reportBody .item-movement-table td.summary-label-cell{
+  width:auto!important;min-width:0!important;max-width:none!important;
+  white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;
+  text-align:left!important;box-sizing:border-box;padding:8px!important
+}
+#reportBody .item-movement-table tr.order-received-percent td.summary-label-cell{
+  width:auto!important;min-width:0!important;max-width:none!important
+}
 #reportBody .item-movement-table:not(.inciem-report-table) th:first-child,
 #reportBody .item-movement-table:not(.inciem-report-table) td:first-child{width:10%}
 #reportBody .item-movement-table:not(.inciem-report-table) th:nth-child(2),
