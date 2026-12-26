@@ -1131,10 +1131,14 @@ async function deletePurchaseOrder(req,res,orderId) {
     listAllRows(db,TABLES.sizes,[Query.equal("poId",orderId)])
   ]);
   const ids=movements.map(x=>x.$id);
-  const linkedDetails=ids.length
-    ? await listAllRows(db,TABLES.movementDetails,[Query.equal("movementId",ids)])
-    : [];
-  for(const row of linkedDetails) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:row.$id});
+  const detailBatches=await Promise.all(
+    Array.from({length:Math.ceil(ids.length/50)},(_,index)=>
+      listAllRows(db,TABLES.movementDetails,[
+        Query.equal("movementId",ids.slice(index*50,(index+1)*50))
+      ])
+    )
+  );
+  for(const row of detailBatches.flat()) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:row.$id});
   for(const row of movements) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:row.$id});
   for(const row of items) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id});
   for(const row of sizes) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.sizes,rowId:row.$id});
@@ -1273,10 +1277,15 @@ async function getMovements(req, res) {
     listAllRows(db, TABLES.sizes)
   ]);
   const movementIds=movements.map(m=>m.$id);
+  const detailBatches=await Promise.all(
+    Array.from({length:Math.ceil(movementIds.length/50)},(_,index)=>
+      listAllRows(db,TABLES.movementDetails,[
+        Query.equal("movementId",movementIds.slice(index*50,(index+1)*50))
+      ])
+    )
+  );
   const [details,auditRows]=await Promise.all([
-    movementIds.length
-      ? listAllRows(db,TABLES.movementDetails,[Query.equal("movementId",movementIds)])
-      : Promise.resolve([]),
+    Promise.resolve(detailBatches.flat()),
     listAllRows(db,TABLES.history,[Query.equal("tableName","item_movements")])
   ]);
   const userNames=await resolveUserNameMap(req,[
