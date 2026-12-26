@@ -232,7 +232,7 @@ td input{min-width:78px;padding:8px}
 .movement-summary .summary-total{font-weight:800;background:#edf5ff}
 @media(max-width:680px){.movement-summary{padding:10px}.movement-summary table{font-size:12px}.movement-summary th,.movement-summary td{padding:8px 7px}}
 
-.pdf-received-by{display:none}.audit-history-section{margin-top:22px;padding:14px;border:1px solid #d9e3f0;border-radius:11px;background:#fff}.audit-movement{padding:10px 0;border-bottom:1px solid #e4eaf2}.audit-movement:last-child{border-bottom:0}.audit-movement>.audit-summary{margin-bottom:4px}.audit-summary{margin:12px 0;padding:11px 13px;background:#f5f8fd;border:1px solid #d9e3f0;border-radius:9px;font-size:12px;line-height:1.6;white-space:normal}.audit-summary details{margin-top:7px}.audit-summary summary{cursor:pointer;color:#2458ad;font-weight:700}.audit-list{margin:8px 0 0;padding-left:22px}.audit-list li{padding:7px 0;border-bottom:1px solid #e4eaf2}.audit-list li:last-child{border-bottom:0}.audit-list small{color:#66758a}
+.pdf-received-by{display:none}.audit-history-section{margin-top:22px;padding:14px;border:1px solid #d9e3f0;border-radius:11px;background:#fff}.audit-movement{padding:10px 0;border-bottom:1px solid #e4eaf2}.audit-movement:last-child{border-bottom:0}.audit-movement>.audit-summary{margin-bottom:4px}.audit-summary{margin:6px 0;padding:7px 9px;background:#f7f9fc;border:1px solid #e4eaf2;border-radius:7px;font-size:11px;line-height:1.45;white-space:normal}.audit-summary details{margin-top:3px}.audit-summary summary{cursor:pointer;color:#2458ad;font-weight:700;font-size:11px}.audit-list{margin:5px 0 0;padding-left:18px}.audit-list li{padding:4px 0;border-bottom:1px solid #e4eaf2;font-size:11px}.audit-list li:last-child{border-bottom:0}.audit-list small{color:#66758a}
 .pill{
   background:#e7f7ed;
   color:#127b50;
@@ -1493,17 +1493,17 @@ function auditTime(value){
 }
 function auditTimeline(entries){
   const rows=Array.isArray(entries)?entries:[];
-  if(!rows.length)return '<p class="muted">No detailed edit history is available for this older record.</p>';
+  if(!rows.length)return '<p class="muted">No detailed history available.</p>';
   return '<ol class="audit-list">'+rows.map(entry=>{
     const label=entry.action==="created"?"Created":"Edited";
     const who=entry.editorName||("Account ID: "+(entry.editorId||"Unavailable"));
-    return '<li><b>'+esc(label)+'</b> by <b>'+esc(who)+'</b><br><small>'+esc(auditTime(entry.editedAt))+'</small></li>';
+    return '<li><b>'+esc(label)+'</b> · '+esc(who)+' · <small>'+esc(auditTime(entry.editedAt))+'</small></li>';
   }).join("")+'</ol>';
 }
 function auditSummary(createdByName,createdAt,history){
   const edits=(history||[]).filter(x=>x.action!=="created");
   const latest=edits[0];
-  return '<div class="audit-summary"><div><b>Created by:</b> '+esc(createdByName||"Account ID / legacy record")+' · '+esc(auditTime(createdAt))+'</div><div><b>Last edited:</b> '+(latest?esc(latest.editorName||("Account ID: "+(latest.editorId||"Unavailable")))+" · "+esc(auditTime(latest.editedAt)):"No edits recorded")+'</div><details><summary>View full editing history ('+(history||[]).length+')</summary>'+auditTimeline(history)+'</details></div>';
+  return '<div class="audit-summary"><div><b>Created:</b> '+esc(createdByName||"Unknown")+' · '+esc(auditTime(createdAt))+'</div><div><b>Edited:</b> '+(latest?esc(latest.editorName||("Account ID: "+(latest.editorId||"Unavailable")))+" · "+esc(auditTime(latest.editedAt)):"No edits")+'</div><details><summary>History ('+(history||[]).length+')</summary>'+auditTimeline(history)+'</details></div>';
 }
 
 const dateFilterValue = id => {
