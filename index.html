@@ -1442,7 +1442,6 @@ Select a Order Entry to display the report.
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script>
 "use strict";
 
@@ -4286,7 +4285,7 @@ function preparePdfItemMovementLayout(){
   });
 
   // Apply the uploaded Excel workbook's three report-sheet visual rules to
-  // every print/download clone, without changing the on-screen report.
+  // the print-only clone, without changing the on-screen report.
   clone.querySelectorAll("table").forEach(table=>{
     table.querySelectorAll("tbody tr").forEach(row=>{
       const labels=[...row.cells].map(cell=>cell.textContent.trim());
