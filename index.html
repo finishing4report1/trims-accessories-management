@@ -235,6 +235,16 @@ td input{min-width:78px;padding:8px}
 #reportBody .item-movement-table:not(.inciem-report-table) td{
   text-align:center;vertical-align:middle;white-space:nowrap
 }
+#reportBody .item-movement-table:not(.inciem-report-table) td:nth-child(3),
+#reportBody .item-movement-table:not(.inciem-report-table) td:nth-child(4){
+  white-space:normal;overflow-wrap:anywhere;line-height:1.25
+}
+#reportBody .item-movement-table:not(.inciem-report-table) .pdf-delivery-meta{
+  display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.25;font-size:11px
+}
+#reportBody .item-movement-table:not(.inciem-report-table) .summary-label-cell{
+  white-space:normal;overflow-wrap:anywhere;text-align:left;padding-left:8px
+}
 #reportBody .item-movement-table:not(.inciem-report-table) th:first-child,
 #reportBody .item-movement-table:not(.inciem-report-table) td:first-child{width:10%}
 #reportBody .item-movement-table:not(.inciem-report-table) th:nth-child(2),
@@ -4023,7 +4033,7 @@ function renderHistory(){
 
     const reportRow=(label,values,extraClass="")=>`
       <tr class="subtotal ${extraClass}">
-        <td></td><td></td><td>${label}</td>${cells(values)}<td>${total(values).toLocaleString()}</td>
+        <td colspan="3" class="summary-label-cell">${label}</td>${cells(values)}<td>${total(values).toLocaleString()}</td>
       </tr>
     `;
 
@@ -4035,7 +4045,7 @@ function renderHistory(){
     const percentageValues=order.map((qty,index)=>qty>0?(received[index]/qty*100).toFixed(1)+"%":"—");
     const orderTotal=total(order);
     percentageValues.push(orderTotal>0?(total(received)/orderTotal*100).toFixed(1)+"%":"—");
-    output+=`<tr class="order-received-percent"><td></td><td></td><td>ORDER VS. RECEIVED (%)</td>
+    output+=`<tr class="order-received-percent"><td colspan="3" class="summary-label-cell">ORDER VS. RECEIVED (%)</td>
       ${percentageValues.map(value=>`<td>${value}</td>`).join("")}</tr>`;
 
     output+=movementRows(deliveredMoves,delivered);
