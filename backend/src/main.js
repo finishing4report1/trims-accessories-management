@@ -334,6 +334,22 @@ async function resolveUserNameMap(req,userIds=[]) {
   return map;
 }
 
+
+// Fetch only rows related to a set of parent IDs. Chunking keeps Appwrite
+// equal() queries within a predictable size while preserving full pagination.
+async function listRowsByValues(db, tableId, attribute, values, batchSize = 50) {
+  const ids = [...new Set((values || []).map(value => String(value || "").trim()).filter(Boolean))];
+  if (!ids.length) return [];
+  const batches = [];
+  for (let index = 0; index < ids.length; index += batchSize) {
+    batches.push(ids.slice(index, index + batchSize));
+  }
+  const results = await Promise.all(batches.map(batch =>
+    listAllRows(db, tableId, [Query.equal(attribute, batch)])
+  ));
+  return results.flat();
+}
+
 async function getOrderRows(db, orderId) {
 
   const [sizes, items] = await Promise.all([
@@ -708,12 +724,29 @@ async function getPurchaseOrders(req, res) {
     listAllRows(db,TABLES.orders),
     listAllRows(db,TABLES.history,[Query.equal("tableName","purchase_orders")])
   ]);
+  const orderIds = orders.map(order => order.$id);
+  // Load child rows in batches instead of issuing two extra queries per PO.
+  const [allSizes,allItems] = await Promise.all([
+    listRowsByValues(db,TABLES.sizes,"poId",orderIds),
+    listRowsByValues(db,TABLES.items,"poId",orderIds)
+  ]);
+  const sizesByOrder = new Map();
+  for (const size of allSizes) {
+    if (!sizesByOrder.has(size.poId)) sizesByOrder.set(size.poId, []);
+    sizesByOrder.get(size.poId).push(size);
+  }
+  for (const rows of sizesByOrder.values()) rows.sort((a,b)=>a.sizePosition-b.sizePosition);
+  const itemsByOrder = new Map();
+  for (const item of allItems) {
+    if (!itemsByOrder.has(item.poId)) itemsByOrder.set(item.poId, []);
+    itemsByOrder.get(item.poId).push(item);
+  }
   const userNames=await resolveUserNameMap(req,[
     ...orders.map(row=>row.createdBy),
     ...allHistory.map(row=>row.editorId)
   ]);
   const historyByOrder = new Map();
-  for (const entry of allHistory.filter(x=>x.tableName==="purchase_orders")) {
+  for (const entry of allHistory) {
     if (!historyByOrder.has(entry.recordId)) historyByOrder.set(entry.recordId, []);
     let snapshot={}; try { snapshot=JSON.parse(entry.beforeJson||"{}"); } catch {}
     historyByOrder.get(entry.recordId).push({
@@ -725,11 +758,10 @@ async function getPurchaseOrders(req, res) {
   const output = [];
 
   for (const order of orders) {
-
-    const related = await getOrderRows(
-      db,
-      order.$id
-    );
+    const related = {
+      sizes: sizesByOrder.get(order.$id) || [],
+      items: itemsByOrder.get(order.$id) || []
+    };
 
     output.push({
 
@@ -1270,22 +1302,17 @@ RECEIVED / DELIVERED CLOUD TRANSACTIONS
 async function getMovements(req, res) {
   await authenticate(req, ["admin", "reporter", "viewer"]);
   const db = dbClient(req);
-  const [movements, orders, items, sizes] = await Promise.all([
-    listAllRows(db, TABLES.movements),
-    listAllRows(db, TABLES.orders),
-    listAllRows(db, TABLES.items),
-    listAllRows(db, TABLES.sizes)
-  ]);
-  const movementIds=movements.map(m=>m.$id);
-  const detailBatches=await Promise.all(
-    Array.from({length:Math.ceil(movementIds.length/50)},(_,index)=>
-      listAllRows(db,TABLES.movementDetails,[
-        Query.equal("movementId",movementIds.slice(index*50,(index+1)*50))
-      ])
-    )
-  );
-  const [details,auditRows]=await Promise.all([
-    Promise.resolve(detailBatches.flat()),
+  const movements = await listAllRows(db, TABLES.movements);
+  const movementIds = movements.map(m => m.$id);
+  const orderIds = [...new Set(movements.map(m => m.poId).filter(Boolean))];
+  const itemIds = [...new Set(movements.map(m => m.itemId).filter(Boolean))];
+  // Movement reports need only the linked POs, items and sizes, not every
+  // unused master row in the database.
+  const [orders,items,sizes,details,auditRows] = await Promise.all([
+    listRowsByValues(db,TABLES.orders,"$id",orderIds),
+    listRowsByValues(db,TABLES.items,"$id",itemIds),
+    listRowsByValues(db,TABLES.sizes,"poId",orderIds),
+    listRowsByValues(db,TABLES.movementDetails,"movementId",movementIds),
     listAllRows(db,TABLES.history,[Query.equal("tableName","item_movements")])
   ]);
   const userNames=await resolveUserNameMap(req,[
