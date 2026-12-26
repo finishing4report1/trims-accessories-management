@@ -298,6 +298,22 @@ async function listAllRows(db, tableId, queries = []) {
   return rows;
 }
 
+async function listUserNameMap(req) {
+  const usersApi=new Users(createAdminClient(req));
+  const map=new Map();
+  let cursor=null;
+  do {
+    const queries=[Query.limit(100)];
+    if(cursor)queries.push(Query.cursorAfter(cursor));
+    const page=await usersApi.list({queries});
+    const batch=Array.isArray(page.users)?page.users:[];
+    for(const user of batch)map.set(user.$id,user.name||"");
+    if(batch.length<100)break;
+    cursor=batch[batch.length-1].$id;
+  } while(cursor && map.size<10000);
+  return map;
+}
+
 async function getOrderRows(db, orderId) {
 
   const [sizes, items] = await Promise.all([
@@ -668,14 +684,15 @@ async function getPurchaseOrders(req, res) {
 
   await authenticate(req, ["admin", "reporter"]);
   const db = dbClient(req);
-  const orders = await listAllRows(db, TABLES.orders);
-  const allHistory = await listAllRows(db, TABLES.history);
+  const [orders,allHistory,userNames] = await Promise.all([
+    listAllRows(db,TABLES.orders),listAllRows(db,TABLES.history),listUserNameMap(req)
+  ]);
   const historyByOrder = new Map();
   for (const entry of allHistory.filter(x=>x.tableName==="purchase_orders")) {
     if (!historyByOrder.has(entry.recordId)) historyByOrder.set(entry.recordId, []);
     let snapshot={}; try { snapshot=JSON.parse(entry.beforeJson||"{}"); } catch {}
     historyByOrder.get(entry.recordId).push({
-      id:entry.$id, editorId:entry.editorId, editorName:snapshot.actorName||"",
+      id:entry.$id, editorId:entry.editorId, editorName:snapshot.actorName||userNames.get(entry.editorId)||"",
       action:snapshot.action||"edited", editedAt:entry.editedAt||entry.$createdAt||"",
       changes:{before:snapshot.before??null,after:snapshot.after??null}
     });
@@ -710,7 +727,7 @@ async function getPurchaseOrders(req, res) {
       inciemData: (()=>{try{return order.inciemData?JSON.parse(order.inciemData):null;}catch{return null;}})(),
 
       createdBy: order.createdBy,
-      createdByName: (historyByOrder.get(order.$id)||[]).find(x=>x.action==="created")?.editorName||"",
+      createdByName: (historyByOrder.get(order.$id)||[]).find(x=>x.action==="created")?.editorName||userNames.get(order.createdBy)||"",
       createdAt: order.$createdAt || "",
       auditHistory: (historyByOrder.get(order.$id)||[]).sort((a,b)=>String(b.editedAt).localeCompare(String(a.editedAt))),
       sizes: related.sizes.map(s => ({
@@ -1222,11 +1239,12 @@ RECEIVED / DELIVERED CLOUD TRANSACTIONS
 async function getMovements(req, res) {
   await authenticate(req, ["admin", "reporter", "viewer"]);
   const db = dbClient(req);
-  const [movements, orders, items, sizes] = await Promise.all([
+  const [movements, orders, items, sizes, userNames] = await Promise.all([
     listAllRows(db, TABLES.movements),
     listAllRows(db, TABLES.orders),
     listAllRows(db, TABLES.items),
-    listAllRows(db, TABLES.sizes)
+    listAllRows(db, TABLES.sizes),
+    listUserNameMap(req)
   ]);
   const details = await listAllRows(db, TABLES.movementDetails);
   const auditRows = await listAllRows(db,TABLES.history);
@@ -1234,7 +1252,7 @@ async function getMovements(req, res) {
   for(const entry of auditRows.filter(x=>x.tableName==="item_movements")){
     if(!movementHistory.has(entry.recordId))movementHistory.set(entry.recordId,[]);
     let snapshot={};try{snapshot=JSON.parse(entry.beforeJson||"{}");}catch{}
-    movementHistory.get(entry.recordId).push({id:entry.$id,editorId:entry.editorId,editorName:snapshot.actorName||"",action:snapshot.action||"edited",editedAt:entry.editedAt||entry.$createdAt||"",changes:{before:snapshot.before??null,after:snapshot.after??null}});
+    movementHistory.get(entry.recordId).push({id:entry.$id,editorId:entry.editorId,editorName:snapshot.actorName||userNames.get(entry.editorId)||"",action:snapshot.action||"edited",editedAt:entry.editedAt||entry.$createdAt||"",changes:{before:snapshot.before??null,after:snapshot.after??null}});
   }
   const orderById = new Map(orders.map(x => [x.$id, x]));
   const itemById = new Map(items.map(x => [x.$id, x]));
@@ -1263,7 +1281,7 @@ async function getMovements(req, res) {
       ? detailRows.map(d=>d.inciemLabel||"")
       : labels.map(()=> "");
     return {
-      id: m.$id, createdAt: m.$createdAt || "", createdBy:m.createdBy||"", createdByName:(movementHistory.get(m.$id)||[]).find(x=>x.action==="created")?.editorName||"", updatedBy:m.updatedBy||"", updatedAt:m.updatedAt||"", auditHistory:(movementHistory.get(m.$id)||[]).sort((a,b)=>String(b.editedAt).localeCompare(String(a.editedAt))), poId: m.poId, itemId: m.itemId,
+      id: m.$id, createdAt: m.$createdAt || "", createdBy:m.createdBy||"", createdByName:(movementHistory.get(m.$id)||[]).find(x=>x.action==="created")?.editorName||userNames.get(m.createdBy)||"", updatedBy:m.updatedBy||"", updatedAt:m.updatedAt||"", auditHistory:(movementHistory.get(m.$id)||[]).sort((a,b)=>String(b.editedAt).localeCompare(String(a.editedAt))), poId: m.poId, itemId: m.itemId,
       item: m.itemNameSnapshot || item?.itemName || "Unknown item",
       date: m.reportDate?.slice(0,10) || "",
       type: m.movementType,
