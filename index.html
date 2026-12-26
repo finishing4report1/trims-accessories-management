@@ -4380,7 +4380,8 @@ function preparePdfItemMovementLayout(){
     #pdfPrintReport .inciem-report-table colgroup{display:table-column-group!important}
     #pdfPrintReport .inciem-report-table th,#pdfPrintReport .inciem-report-table td{font-size:9pt!important;padding:3px 2px!important;white-space:normal!important;overflow:visible!important;overflow-wrap:anywhere!important;line-height:1.2!important;height:auto!important;min-width:0!important}
     /* Final rule: every table cell in every Calculated Quantity print variant is 9 pt. */
-    #pdfPrintReport table th,#pdfPrintReport table td{font-size:9pt!important}
+    #pdfPrintReport table th,#pdfPrintReport table td{font-size:9pt!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;overflow-wrap:normal!important;word-break:keep-all!important}
+    #pdfPrintReport .pdf-repeating-report-title th,#pdfPrintReport .pdf-repeating-report-meta th{white-space:nowrap!important}
     #pdfPrintReport .inciem-report-table th:nth-child(4),#pdfPrintReport .inciem-report-table td:nth-child(4){text-align:center!important}
     #pdfPrintReport .inciem-report-table th:nth-child(5),#pdfPrintReport .inciem-report-table td:nth-child(5){text-align:left!important}
     #pdfPrintReport .audit-history-section,#pdfPrintReport .audit-summary,#pdfPrintReport p.muted{display:none!important}
@@ -4389,6 +4390,27 @@ function preparePdfItemMovementLayout(){
   clone.appendChild(templateStyle);
 
   printArea.appendChild(clone);
+
+  // Keep table entries on one line. Start at 9 pt and reduce only cells
+  // whose text exceeds their available column width.
+  const fitPdfTableText=()=>{
+    clone.querySelectorAll("table th,table td").forEach(cell=>{
+      if(cell.colSpan>1)return;
+      let size=9;
+      cell.style.setProperty("white-space","nowrap","important");
+      cell.style.setProperty("overflow","hidden","important");
+      cell.style.setProperty("overflow-wrap","normal","important");
+      cell.style.setProperty("word-break","keep-all","important");
+      cell.style.setProperty("font-size",size+"pt","important");
+      let guard=0;
+      while(cell.scrollWidth>cell.clientWidth+1 && size>5 && guard++<16){
+        size=Math.max(5,size-0.5);
+        cell.style.setProperty("font-size",size+"pt","important");
+      }
+    });
+  };
+  fitPdfTableText();
+  requestAnimationFrame(fitPdfTableText);
 }
 
 function cleanupPdfItemMovementLayout(){
