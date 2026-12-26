@@ -3987,6 +3987,8 @@ function preparePdfItemMovementLayout(){
   // PDF should show only order identity and movement quantities, not audit metadata.
   clone.querySelector(".audit-history-section")?.remove();
   clone.querySelectorAll(".audit-summary").forEach(node=>node.remove());
+  // Remove explanatory calculation notes below the report tables from the PDF only.
+  clone.querySelectorAll("p.muted").forEach(node=>node.remove());
   clone.querySelectorAll(".reportTitle p").forEach(node=>{
     if(/quantity calculation/i.test(node.textContent||""))node.remove();
   });
@@ -4239,7 +4241,7 @@ async function downloadCalculatedReportPdf(order){
     report.style.maxWidth="1080px";
     const filename=[order.style,order.colour,order.po].map(pdfFilePart).join("_")+".pdf";
     await window.html2pdf().set({
-      margin:[6,6,7,6],
+      margin:[2,2,2,2],
       filename,
       image:{type:"jpeg",quality:0.98},
       html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",logging:false,windowWidth:1080,scrollX:0,scrollY:0},
