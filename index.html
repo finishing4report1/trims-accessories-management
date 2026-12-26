@@ -4025,9 +4025,8 @@ function preparePdfItemMovementLayout(){
     clone.querySelectorAll(".item-movement-table tbody tr, .inciem-report-table tbody tr").forEach(row=>{
       const cells=[...row.cells].map(cell=>cell.textContent.trim());
       const joined=cells.join(" ");
-      const standardType=cells[2]||"";
-      const inseamType=cells[3]||"";
-      if(/^Received(?:\s|$)/i.test(standardType)||/^Received\s*[—-]/i.test(inseamType))row.remove();
+      const typeCells=cells.slice(1,4);
+      if(typeCells.some(value=>/^Received(?:\s|$)/i.test(value)||/^Received\s*[—-]/i.test(value)))row.remove();
       if(/Balance for Receive|ORDER VS\. RECEIVED/i.test(joined))row.remove();
     });
   }
@@ -4266,8 +4265,13 @@ async function downloadCalculatedReportPdf(order){
       #pdfPrintReport .tablewrap{display:block!important;overflow:visible!important;width:100%!important;max-width:100%!important;margin:0 0 7px!important;box-sizing:border-box!important;break-inside:auto!important;page-break-inside:auto!important}
       #pdfPrintReport table{width:100%!important;max-width:100%!important;table-layout:auto!important;border-collapse:collapse!important;font-size:8.5pt!important;break-inside:auto!important;page-break-inside:auto!important}
       #pdfPrintReport th,#pdfPrintReport td{padding:4px 3px!important;white-space:normal!important;overflow-wrap:anywhere!important;border:1px solid #cbd5e1!important;text-align:center!important;vertical-align:middle!important;color:#172b45!important}
-      #pdfPrintReport th:first-child,#pdfPrintReport td:first-child{width:13%!important}
-      #pdfPrintReport th:nth-child(2),#pdfPrintReport td:nth-child(2){width:31%!important}
+      #pdfPrintReport .item-movement-table:not(.inciem-report-table){table-layout:fixed!important}
+      #pdfPrintReport .item-movement-table:not(.inciem-report-table) th:first-child,#pdfPrintReport .item-movement-table:not(.inciem-report-table) td:first-child{width:9%!important}
+      #pdfPrintReport .item-movement-table:not(.inciem-report-table) th:nth-child(2),#pdfPrintReport .item-movement-table:not(.inciem-report-table) td:nth-child(2){width:7%!important}
+      #pdfPrintReport .item-movement-table:not(.inciem-report-table) th:nth-child(3),#pdfPrintReport .item-movement-table:not(.inciem-report-table) td:nth-child(3){width:13%!important}
+      #pdfPrintReport .item-movement-table:not(.inciem-report-table) th:last-child,#pdfPrintReport .item-movement-table:not(.inciem-report-table) td:last-child{width:5%!important}
+      #pdfPrintReport .item-movement-table:not(.inciem-report-table) th:nth-child(n+4):not(:last-child),#pdfPrintReport .item-movement-table:not(.inciem-report-table) td:nth-child(n+4):not(:last-child){width:calc(66% / var(--pdf-size-count, 10))!important}
+      #pdfPrintReport .pdf-delivery-meta{display:block!important;font-size:6.5pt!important;line-height:1.2!important;margin-top:2px!important}
       #pdfPrintReport th{background:#e7edf5!important;color:#203a59!important;font-weight:800!important}
       #pdfPrintReport tbody tr:first-child td{background:#f3f6fb!important}
       #pdfPrintReport tr.subtotal td{background:#e5f0df!important;font-weight:800!important}
