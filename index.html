@@ -2960,7 +2960,10 @@ function openOrderCalculatedReport(id,shouldPrint){
   searchHistory();
   page("calc");
   renderHistory();
-  if(shouldPrint)setTimeout(()=>window.print(),250);
+  if(shouldPrint){
+    preparePdfItemMovementLayout();
+    setTimeout(()=>window.print(),250);
+  }
 }
 let activePdfReportType="Received";
 async function downloadOrderCalculatedReport(id,reportType="Received"){
@@ -3590,7 +3593,7 @@ function renderTransactions(){
       </tr>
     `;
   }).join("") ||
-  '<tr><td colspan="11">No matching cloud records.</td></tr>';
+  '<tr><td colspan="12">No matching cloud records.</td></tr>';
   const pagination=$("reportHistoryPagination");
   pagination.innerHTML='<span class="muted">Page '+reportHistoryPage+' of '+pageCount+' · '+records.length+' report(s)</span>'+
     (reportHistoryPage>1?'<button class="btn light" data-history-page="'+(reportHistoryPage-1)+'" type="button">Previous</button>':'')+
