@@ -2936,8 +2936,6 @@ function renderAllOrders(){
         <button class="btn" data-use-order="${esc(p.id)}" type="button">Received & Delivered</button>
         <button class="btn success" data-report-order="${esc(p.id)}" data-report-type="Received" type="button">Receive report</button>
         <button class="btn purple" data-report-order="${esc(p.id)}" data-report-type="Delivered" type="button">Delivered Report</button>
-        <button class="btn view-report" data-view-order-report="${esc(p.id)}" type="button">View Report</button>
-        <button class="btn print-order" data-print-order-report="${esc(p.id)}" type="button">Print</button>
         ${canEdit()?'<button class="btn light" data-edit-po="'+esc(p.id)+'" type="button">Edit</button>':''}
         ${currentRole==="admin"?'<button class="btn danger" data-delete-po="'+esc(p.id)+'" type="button">Delete</button>':''}
       </div></td></tr>`;
@@ -2955,8 +2953,6 @@ function renderAllOrders(){
   }));
   document.querySelectorAll("[data-use-order]").forEach(btn=>btn.onclick=()=>useOrderInMovement(btn.dataset.useOrder));
   document.querySelectorAll("[data-report-order]").forEach(btn=>btn.onclick=()=>downloadOrderCalculatedReport(btn.dataset.reportOrder,btn.dataset.reportType));
-  document.querySelectorAll("[data-view-order-report]").forEach(btn=>btn.onclick=()=>openOrderCalculatedReport(btn.dataset.viewOrderReport,false));
-  document.querySelectorAll("[data-print-order-report]").forEach(btn=>btn.onclick=()=>openOrderCalculatedReport(btn.dataset.printOrderReport,true));
   $("allOrdersSelect").innerHTML='<option value="">All orders</option>'+orders.map(p=>
     `<option value="${esc(p.id)}">${esc(p.buyer)} · ${esc(p.style)} · ${esc(p.colour)} · PO ${esc(p.po)}</option>`
   ).join("");
@@ -3752,11 +3748,18 @@ function searchHistory(){
         <td>${esc(p.po)}</td>
         <td>${count}</td>
         <td>
-        <button class="btn light"
-          data-open="${esc(p.id)}"
-          type="button">
-          View Report
-        </button>
+        <div class="action-group">
+          <button class="btn view-report"
+            data-open="${esc(p.id)}"
+            type="button">
+            View Report
+          </button>
+          <button class="btn print-order"
+            data-print-calculated-report="${esc(p.id)}"
+            type="button">
+            Print
+          </button>
+        </div>
         </td>
         </tr>
       `;
@@ -3769,6 +3772,10 @@ function searchHistory(){
         selectedHistory=button.dataset.open;
         renderHistory();
       };
+    });
+  document.querySelectorAll("[data-print-calculated-report]")
+    .forEach(button=>{
+      button.onclick=()=>openOrderCalculatedReport(button.dataset.printCalculatedReport,true);
     });
 
   if(
