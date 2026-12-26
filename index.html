@@ -4310,6 +4310,33 @@ function preparePdfItemMovementLayout(){
       if(labels.some(value=>/^Delivered to:/i.test(value)))row.classList.add("pdf-delivered-to-row");
     });
   });
+  // The no-item fallback report also follows the A:R worksheet grid:
+  // Item, INSEAM, Date, Challan Number, Type, sizes, Total.
+  clone.querySelectorAll(".tablewrap:not(.item-section-table) > table").forEach(table=>{
+    const head=table.querySelector("thead tr");
+    const body=table.querySelector("tbody");
+    if(!head || !body || head.cells[0]?.textContent.trim()==="Item")return;
+    const itemHead=document.createElement("th");itemHead.textContent="Item";
+    const inseamHead=document.createElement("th");inseamHead.textContent="INSEAM";
+    const challanHead=document.createElement("th");challanHead.textContent="Challan Number";
+    head.insertBefore(itemHead,head.firstElementChild);
+    head.insertBefore(inseamHead,head.cells[1]||null);
+    const typeIndex=[...head.cells].findIndex(cell=>cell.textContent.trim()==="Type");
+    if(typeIndex>=0)head.insertBefore(challanHead,head.cells[typeIndex]);
+    [...body.rows].forEach(row=>{
+      const itemCell=document.createElement("td");
+      const inseamCell=document.createElement("td");
+      const challanCell=document.createElement("td");
+      row.insertBefore(itemCell,row.firstElementChild);
+      row.insertBefore(inseamCell,row.cells[1]||null);
+      const rowTypeIndex=[...row.cells].findIndex(cell=>cell.textContent.trim()==="Order Quantity");
+      if(rowTypeIndex>=0)row.insertBefore(challanCell,row.cells[rowTypeIndex]);
+      else row.insertBefore(challanCell,row.cells[3]||null);
+    });
+    const sizeCount=Math.max(1,head.cells.length-6);
+    applyExcelColumnWidths(table,sizeCount);
+  });
+
   // Excel row heights: default/summary 15.75pt, Received 27.75pt,
   // Delivered 23.25pt.
   clone.querySelectorAll("table thead tr").forEach(row=>{row.style.height="15.75pt";[...row.cells].forEach(cell=>cell.style.height="15.75pt");});
