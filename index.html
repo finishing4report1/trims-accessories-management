@@ -4027,8 +4027,10 @@ function preparePdfItemMovementLayout(){
     clone.querySelectorAll(".item-movement-table tbody tr, .inciem-report-table tbody tr").forEach(row=>{
       const cells=[...row.cells].map(cell=>cell.textContent.trim());
       const joined=cells.join(" ");
-      const typeCells=cells.slice(1,4);
-      if(typeCells.some(value=>/^Received(?:\s|$)/i.test(value)||/^Received\s*[—-]/i.test(value)))row.remove();
+      // Keep the aggregate Total Received row, but remove individual date-wise
+      // Received transactions from the Delivered PDF.
+      const isDateWiseReceived=cells.some(value=>/^Received(?:\s|$)/i.test(value)||/^Received\s*[—-]/i.test(value));
+      if(isDateWiseReceived && !/^Total Received$/i.test(joined))row.remove();
       if(/Balance for Receive|ORDER VS\. RECEIVED/i.test(joined))row.remove();
     });
   }
