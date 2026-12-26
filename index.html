@@ -582,6 +582,7 @@ button.danger:hover:not(:disabled),
   border-color:#dbe3ed!important;
 }
 button.success,
+.btn.purple{background:#7c3aed!important;color:#fff!important;border:1px solid #6d28d9!important}.btn.purple:hover:not(:disabled){background:#6d28d9!important}
 .btn.success,
 .success-action {
   background:#16a34a;
@@ -2896,7 +2897,8 @@ function renderAllOrders(){
       <td>${total.toLocaleString()}</td><td>${p.items.length}</td>
       <td>${auditSummary(p.createdByName,p.createdAt,p.auditHistory)}<div class="action-group">
         <button class="btn" data-use-order="${esc(p.id)}" type="button">Received & Delivered</button>
-        <button class="btn success" data-report-order="${esc(p.id)}" type="button">Report</button>
+        <button class="btn success" data-report-order="${esc(p.id)}" data-report-type="Received" type="button">Receive report</button>
+        <button class="btn purple" data-report-order="${esc(p.id)}" data-report-type="Delivered" type="button">Delivered Report</button>
         ${canEdit()?'<button class="btn light" data-edit-po="'+esc(p.id)+'" type="button">Edit</button>':''}
         ${currentRole==="admin"?'<button class="btn danger" data-delete-po="'+esc(p.id)+'" type="button">Delete</button>':''}
       </div></td></tr>`;
@@ -2913,7 +2915,7 @@ function renderAllOrders(){
     await loadCloudPurchaseOrders();await loadCloudMovements();
   }));
   document.querySelectorAll("[data-use-order]").forEach(btn=>btn.onclick=()=>useOrderInMovement(btn.dataset.useOrder));
-  document.querySelectorAll("[data-report-order]").forEach(btn=>btn.onclick=()=>downloadOrderCalculatedReport(btn.dataset.reportOrder));
+  document.querySelectorAll("[data-report-order]").forEach(btn=>btn.onclick=()=>downloadOrderCalculatedReport(btn.dataset.reportOrder,btn.dataset.reportType));
   $("allOrdersSelect").innerHTML='<option value="">All orders</option>'+orders.map(p=>
     `<option value="${esc(p.id)}">${esc(p.buyer)} · ${esc(p.style)} · ${esc(p.colour)} · PO ${esc(p.po)}</option>`
   ).join("");
@@ -2926,14 +2928,21 @@ function renderAllOrders(){
   refreshSearchableSelect("allOrdersSelect");
 }
 
-async function downloadOrderCalculatedReport(id){
+async function downloadOrderCalculatedReport(id,reportType="Received"){
   const p=store.pos.find(order=>order.id===id);
   if(!p)return;
-  // Reports launched from All Orders include all transaction dates for this PO.
-  $("hDate").value="";
-  selectedHistory=p.id;
-  renderHistory();
-  await downloadCalculatedReportPdf(p);
+  // Each All Orders button exports only its own movement type.
+  const originalMoves=store.moves;
+  try{
+    $("hDate").value="";
+    selectedHistory=p.id;
+    store.moves=originalMoves.filter(move=>move.poId===p.id&&move.type===reportType);
+    renderHistory();
+    await downloadCalculatedReportPdf(p);
+  }finally{
+    store.moves=originalMoves;
+    renderHistory();
+  }
 }
 
 function useOrderInMovement(id){
