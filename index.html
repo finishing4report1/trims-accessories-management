@@ -4242,10 +4242,11 @@ async function downloadCalculatedReportPdf(order){
       #pdfPrintReport .pdf-received-by{display:block!important;font-size:6.5pt!important;font-weight:600!important;color:#34445b!important;margin-top:2px!important}
       #pdfPrintReport .inciem-report-table{table-layout:fixed!important;min-width:0!important;width:100%!important;border-collapse:collapse!important}
       #pdfPrintReport .inciem-report-table th,#pdfPrintReport .inciem-report-table td{font-size:6pt!important;line-height:1.1!important;padding:2px 1px!important;text-align:center!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:clip!important;overflow-wrap:normal!important;word-break:normal!important}
-      #pdfPrintReport .inciem-report-table th:nth-child(1),#pdfPrintReport .inciem-report-table td:nth-child(1){width:5%!important;max-width:5%!important;text-align:left!important;font-weight:700!important}
-      #pdfPrintReport .inciem-report-table th:nth-child(2),#pdfPrintReport .inciem-report-table td:nth-child(2){width:3%!important;max-width:3%!important;font-size:5pt!important}
-      #pdfPrintReport .inciem-report-table th:nth-child(3),#pdfPrintReport .inciem-report-table td:nth-child(3){width:6%!important;max-width:6%!important;font-size:5.2pt!important}
-      #pdfPrintReport .inciem-report-table th:nth-child(4),#pdfPrintReport .inciem-report-table td:nth-child(4){width:12%!important;max-width:12%!important;font-size:5.8pt!important}
+      /* Give Item and INSEAM enough space to remain identifiable in the downloaded PDF. */
+      #pdfPrintReport .inciem-report-table th:nth-child(1),#pdfPrintReport .inciem-report-table td:nth-child(1){width:9%!important;max-width:9%!important;text-align:left!important;font-weight:700!important;font-size:6pt!important}
+      #pdfPrintReport .inciem-report-table th:nth-child(2),#pdfPrintReport .inciem-report-table td:nth-child(2){width:5%!important;max-width:5%!important;font-size:6pt!important}
+      #pdfPrintReport .inciem-report-table th:nth-child(3),#pdfPrintReport .inciem-report-table td:nth-child(3){width:7%!important;max-width:7%!important;font-size:5.5pt!important}
+      #pdfPrintReport .inciem-report-table th:nth-child(4),#pdfPrintReport .inciem-report-table td:nth-child(4){width:13%!important;max-width:13%!important;font-size:5.8pt!important}
       #pdfPrintReport .inciem-report-table th:last-child,#pdfPrintReport .inciem-report-table td:last-child{width:5%!important;max-width:5%!important;font-size:5.5pt!important}
       #pdfPrintReport .inciem-report-table tr{break-inside:avoid!important}
       #pdfPrintReport .pdf-item-name{font-weight:800!important;font-size:8pt!important;min-width:0!important}
@@ -4273,7 +4274,20 @@ async function downloadCalculatedReportPdf(order){
       html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",logging:false,windowWidth:1080,scrollX:0,scrollY:0},
       jsPDF:{unit:"mm",format:"a4",orientation:"landscape",compress:true},
       pagebreak:{mode:["css"]}
-    }).from(report).save();
+    }).from(report).toPdf().get("pdf").then(pdf=>{
+      const printedAt=new Date();
+      const dateText="Printed: "+String(printedAt.getDate()).padStart(2,"0")+"/"+String(printedAt.getMonth()+1).padStart(2,"0")+"/"+printedAt.getFullYear()+" "+String(printedAt.getHours()).padStart(2,"0")+":"+String(printedAt.getMinutes()).padStart(2,"0");
+      const pageCount=pdf.internal.getNumberOfPages();
+      for(let page=1;page<=pageCount;page++){
+        pdf.setPage(page);
+        const pageWidth=pdf.internal.pageSize.getWidth();
+        const pageHeight=pdf.internal.pageSize.getHeight();
+        pdf.setFont("helvetica","normal");
+        pdf.setFontSize(7);
+        pdf.setTextColor(85,98,115);
+        pdf.text(dateText,pageWidth/2,pageHeight-2.2,{align:"center"});
+      }
+    }).save();
   }catch(error){
     console.error("PDF download failed:",error);
     alert("PDF download failed. Please try again.");
