@@ -4184,7 +4184,7 @@ async function downloadCalculatedReportPdf(order){
       #pdfPrintReport table{width:100%!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important;font-size:10px!important;break-inside:auto!important;page-break-inside:auto!important}
       #pdfPrintReport th,#pdfPrintReport td{padding:4px 3px!important;border:1px solid #aeb9c6!important;text-align:center!important;vertical-align:middle!important;line-height:1.2!important;white-space:normal!important;overflow-wrap:anywhere!important;color:#172b45!important}
       #pdfPrintReport th{background:#e8edf4!important;color:#243b57!important;font-weight:800!important}
-      #pdfPrintReport tbody tr{break-inside:avoid!important;page-break-inside:avoid!important}
+      #pdfPrintReport tbody tr{break-inside:auto!important;page-break-inside:auto!important}
       #pdfPrintReport .inciem-report-table th,#pdfPrintReport .inciem-report-table td{font-size:8px!important;padding:3px 2px!important;white-space:nowrap!important;overflow:hidden!important;overflow-wrap:normal!important}
       #pdfPrintReport .pdf-received-by{display:block!important;font-size:8px!important;font-weight:700!important;color:#34445b!important;margin-top:2px!important}
       #pdfPrintReport .pdf-item-name{font-weight:800!important}
@@ -4208,9 +4208,9 @@ async function downloadCalculatedReportPdf(order){
       margin:[6,6,7,6],
       filename,
       image:{type:"jpeg",quality:0.98},
-      html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",logging:false,windowWidth:1100,scrollX:0,scrollY:0},
+      html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",logging:false,windowWidth:1080,scrollX:0,scrollY:0},
       jsPDF:{unit:"mm",format:"a4",orientation:"landscape",compress:true},
-      pagebreak:{mode:["css","legacy"],avoid:["tr","h2.item-section-title",".reportTitle"]}
+      pagebreak:{mode:["css"]}
     }).from(report).save();
   }catch(error){
     console.error("PDF download failed:",error);
