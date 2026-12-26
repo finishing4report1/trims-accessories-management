@@ -1491,19 +1491,22 @@ function auditTime(value){
   if(Number.isNaN(date.getTime()))return String(value);
   return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Dhaka",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}).format(date);
 }
-function auditTimeline(entries){
-  const rows=Array.isArray(entries)?entries:[];
+function auditTimeline(entries,createdByName,createdAt){
+  const rows=Array.isArray(entries)?entries.slice():[];
+  if(!rows.some(x=>x.action==="created")&&(createdByName||createdAt)){
+    rows.unshift({action:"created",editorName:createdByName||"Unknown",editedAt:createdAt});
+  }
   if(!rows.length)return '<p class="muted">No detailed history available.</p>';
   return '<ol class="audit-list">'+rows.map(entry=>{
-    const label=entry.action==="created"?"Created":"Edited";
+    const label=entry.action==="created"?"Created:":"Edited:";
     const who=entry.editorName||("Account ID: "+(entry.editorId||"Unavailable"));
-    return '<li><b>'+esc(label)+'</b> · '+esc(who)+' · <small>'+esc(auditTime(entry.editedAt))+'</small></li>';
+    return '<li><b>'+esc(label)+'</b> '+esc(who)+' · <small>'+esc(auditTime(entry.editedAt))+'</small></li>';
   }).join("")+'</ol>';
 }
 function auditSummary(createdByName,createdAt,history){
-  const edits=(history||[]).filter(x=>x.action!=="created");
-  const latest=edits[0];
-  return '<div class="audit-summary"><div><b>Created:</b> '+esc(createdByName||"Unknown")+' · '+esc(auditTime(createdAt))+'</div><div><b>Edited:</b> '+(latest?esc(latest.editorName||("Account ID: "+(latest.editorId||"Unavailable")))+" · "+esc(auditTime(latest.editedAt)):"No edits")+'</div><details><summary>History ('+(history||[]).length+')</summary>'+auditTimeline(history)+'</details></div>';
+  const rows=Array.isArray(history)?history:[];
+  const count=rows.length+(rows.some(x=>x.action==="created")||(!createdByName&&!createdAt)?0:1);
+  return '<div class="audit-summary"><details><summary>Editing history ('+count+')</summary>'+auditTimeline(rows,createdByName,createdAt)+'</details></div>';
 }
 
 const dateFilterValue = id => {
