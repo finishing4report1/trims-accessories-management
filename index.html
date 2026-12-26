@@ -4390,28 +4390,42 @@ function preparePdfItemMovementLayout(){
   `;
   clone.appendChild(templateStyle);
 
-  printArea.appendChild(clone);
+  // Measure the print clone while it has a real, constrained page width.
+  // The print area itself is hidden in normal screen mode, so measuring there
+  // would report zero-width cells and leave text at 9 pt, where it gets clipped.
+  clone.style.setProperty("position","fixed","important");
+  clone.style.setProperty("left","-10000px","important");
+  clone.style.setProperty("top","0","important");
+  clone.style.setProperty("display","block","important");
+  clone.style.setProperty("visibility","hidden","important");
+  clone.style.setProperty("width","756px","important");
+  clone.style.setProperty("max-width","756px","important");
+  document.body.appendChild(clone);
 
-  // Keep table entries on one line. Start at 9 pt and reduce only cells
-  // whose text exceeds their available column width.
+  // Fit every individual cell independently: start at 9 pt and step down
+  // only as far as needed so the complete single-line value remains visible.
   const fitPdfTableText=()=>{
     clone.querySelectorAll("table th,table td").forEach(cell=>{
-      if(cell.colSpan>1)return;
       let size=9;
       cell.style.setProperty("white-space","nowrap","important");
       cell.style.setProperty("overflow","hidden","important");
+      cell.style.setProperty("text-overflow","clip","important");
       cell.style.setProperty("overflow-wrap","normal","important");
       cell.style.setProperty("word-break","keep-all","important");
       cell.style.setProperty("font-size",size+"pt","important");
       let guard=0;
-      while(cell.scrollWidth>cell.clientWidth+1 && size>5 && guard++<16){
-        size=Math.max(5,size-0.5);
+      while(cell.scrollWidth>cell.clientWidth+1 && size>4 && guard++<20){
+        size=Math.max(4,size-0.5);
         cell.style.setProperty("font-size",size+"pt","important");
       }
     });
   };
   fitPdfTableText();
-  requestAnimationFrame(fitPdfTableText);
+
+  // Move the already-measured clone into the print area; preserve its
+  // per-cell font sizes for all three report types and both table layouts.
+  ["position","left","top","display","visibility","width","max-width"].forEach(prop=>clone.style.removeProperty(prop));
+  printArea.appendChild(clone);
 }
 
 function cleanupPdfItemMovementLayout(){
