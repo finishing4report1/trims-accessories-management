@@ -227,6 +227,22 @@ td input{min-width:78px;padding:8px}
 .inciem-table tfoot th,.inciem-table tfoot td{background:#102f63;color:#fff;font-weight:800}
 #inciemEntry[hidden],#normalSizeEntry[hidden]{display:none}
 
+/* Calculated Quantity screen table: stable item/date/type and size columns. */
+#reportBody .item-movement-table:not(.inciem-report-table){
+  width:100%;min-width:850px;table-layout:fixed;border-collapse:collapse
+}
+#reportBody .item-movement-table:not(.inciem-report-table) th,
+#reportBody .item-movement-table:not(.inciem-report-table) td{
+  text-align:center;vertical-align:middle;white-space:nowrap
+}
+#reportBody .item-movement-table:not(.inciem-report-table) th:first-child,
+#reportBody .item-movement-table:not(.inciem-report-table) td:first-child{width:10%}
+#reportBody .item-movement-table:not(.inciem-report-table) th:nth-child(2),
+#reportBody .item-movement-table:not(.inciem-report-table) td:nth-child(2){width:12%}
+#reportBody .item-movement-table:not(.inciem-report-table) th:nth-child(3),
+#reportBody .item-movement-table:not(.inciem-report-table) td:nth-child(3){width:14%}
+#reportBody .item-movement-table:not(.inciem-report-table) th:last-child,
+#reportBody .item-movement-table:not(.inciem-report-table) td:last-child{width:6%}
 .movement-summary{margin:18px 0;padding:14px;background:#f5f8fd;border:1px solid #d9e3f0;border-radius:11px}
 .movement-summary h3{margin:0 0 10px;font-size:15px;color:#203d63}
 .movement-summary .tablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
@@ -299,10 +315,15 @@ td input{min-width:78px;padding:8px}
     text-align:center;
     vertical-align:middle
   }
-  #reportBody .item-movement-table{
-    width:max-content;
-    min-width:100%;
-    table-layout:auto
+  #reportBody .item-movement-table:not(.inciem-report-table){
+    width:850px;
+    min-width:850px;
+    table-layout:fixed
+  }
+  #reportBody .item-movement-table.inciem-report-table{
+    width:1050px;
+    min-width:1050px;
+    table-layout:fixed
   }
   #reportBody .item-movement-table th:first-child,
   #reportBody .item-movement-table td:first-child{min-width:105px;width:105px}
