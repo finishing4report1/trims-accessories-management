@@ -3998,6 +3998,16 @@ function preparePdfItemMovementLayout(){
   // PDF should show only order identity and movement quantities, not audit metadata.
   clone.querySelector(".audit-history-section")?.remove();
   clone.querySelectorAll(".audit-summary").forEach(node=>node.remove());
+  if(activePdfReportType==="Delivered"){
+    clone.querySelectorAll(".item-movement-table tbody tr, .inciem-report-table tbody tr").forEach(row=>{
+      const cells=[...row.cells].map(cell=>cell.textContent.trim());
+      const joined=cells.join(" ");
+      const standardType=cells[2]||"";
+      const inseamType=cells[3]||"";
+      if(/^Received(?:\s|$)/i.test(standardType)||/^Received\s*[—-]/i.test(inseamType))row.remove();
+      if(/Balance for Receive|ORDER VS\. RECEIVED/i.test(joined))row.remove();
+    });
+  }
   // Remove explanatory calculation notes below the report tables from the PDF only.
   clone.querySelectorAll("p.muted").forEach(node=>node.remove());
   clone.querySelectorAll(".reportTitle p").forEach(node=>{
@@ -4041,7 +4051,7 @@ function preparePdfItemMovementLayout(){
         }
         cols[cols.length-1].style.width="5%";
       }
-      if(body){
+      if(body && activePdfReportType!=="Delivered"){
         [...body.rows].forEach(row=>{
           const typeLabel=row.cells[3]?.textContent.trim()||"";
           if(/^Total Delivered$/i.test(typeLabel) ||
@@ -4059,6 +4069,7 @@ function preparePdfItemMovementLayout(){
       const itemHead=document.createElement("th");
       itemHead.textContent="Item";
       headRow.insertBefore(itemHead,headRow.firstElementChild);
+      table.style.setProperty("--pdf-size-count",String(Math.max(1,headRow.cells.length-5)));
     }
 
     if(body){
