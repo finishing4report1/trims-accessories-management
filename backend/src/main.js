@@ -317,11 +317,12 @@ async function listUserNameMap(req) {
 // Resolve the exact creator IDs stored on transactions as well as the user list.
 // This avoids assumptions about username formats (for example, fin001/fin002).
 async function resolveUserNameMap(req,userIds=[]) {
+  // Resolve only the users referenced by the requested records. Listing every
+  // account on each report load creates unnecessary API work as the team grows.
   const usersApi=new Users(createAdminClient(req));
-  const map=await listUserNameMap(req);
-  const missing=[...new Set(userIds.map(id=>String(id||"").trim()).filter(Boolean))]
-    .filter(id=>!map.get(id));
-  await Promise.all(missing.map(async userId=>{
+  const map=new Map();
+  const ids=[...new Set(userIds.map(id=>String(id||"").trim()).filter(Boolean))];
+  await Promise.all(ids.map(async userId=>{
     try {
       const user=await usersApi.get({userId});
       const name=String(user.name||"").trim();
@@ -703,8 +704,13 @@ async function getPurchaseOrders(req, res) {
 
   await authenticate(req, ["admin", "reporter", "viewer"]);
   const db = dbClient(req);
-  const [orders,allHistory,userNames] = await Promise.all([
-    listAllRows(db,TABLES.orders),listAllRows(db,TABLES.history),listUserNameMap(req)
+  const [orders,allHistory] = await Promise.all([
+    listAllRows(db,TABLES.orders),
+    listAllRows(db,TABLES.history,[Query.equal("tableName","purchase_orders")])
+  ]);
+  const userNames=await resolveUserNameMap(req,[
+    ...orders.map(row=>row.createdBy),
+    ...allHistory.map(row=>row.editorId)
   ]);
   const historyByOrder = new Map();
   for (const entry of allHistory.filter(x=>x.tableName==="purchase_orders")) {
@@ -1119,14 +1125,16 @@ async function deletePurchaseOrder(req,res,orderId) {
   const user=await authenticate(req,["admin"]);
   const db=dbClient(req);
   await db.getRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId});
-  const [movements,items,sizes,allDetails]=await Promise.all([
+  const [movements,items,sizes]=await Promise.all([
     listAllRows(db,TABLES.movements,[Query.equal("poId",orderId)]),
     listAllRows(db,TABLES.items,[Query.equal("poId",orderId)]),
-    listAllRows(db,TABLES.sizes,[Query.equal("poId",orderId)]),
-    listAllRows(db,TABLES.movementDetails)
+    listAllRows(db,TABLES.sizes,[Query.equal("poId",orderId)])
   ]);
-  const ids=new Set(movements.map(x=>x.$id));
-  for(const row of allDetails.filter(x=>ids.has(x.movementId))) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:row.$id});
+  const ids=movements.map(x=>x.$id);
+  const linkedDetails=ids.length
+    ? await listAllRows(db,TABLES.movementDetails,[Query.equal("movementId",ids)])
+    : [];
+  for(const row of linkedDetails) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:row.$id});
   for(const row of movements) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:row.$id});
   for(const row of items) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id});
   for(const row of sizes) await db.deleteRow({databaseId:DATABASE,tableId:TABLES.sizes,rowId:row.$id});
@@ -1264,9 +1272,17 @@ async function getMovements(req, res) {
     listAllRows(db, TABLES.items),
     listAllRows(db, TABLES.sizes)
   ]);
-  const userNames=await resolveUserNameMap(req,movements.map(m=>m.createdBy));
-  const details = await listAllRows(db, TABLES.movementDetails);
-  const auditRows = await listAllRows(db,TABLES.history);
+  const movementIds=movements.map(m=>m.$id);
+  const [details,auditRows]=await Promise.all([
+    movementIds.length
+      ? listAllRows(db,TABLES.movementDetails,[Query.equal("movementId",movementIds)])
+      : Promise.resolve([]),
+    listAllRows(db,TABLES.history,[Query.equal("tableName","item_movements")])
+  ]);
+  const userNames=await resolveUserNameMap(req,[
+    ...movements.map(m=>m.createdBy),
+    ...auditRows.map(row=>row.editorId)
+  ]);
   const movementHistory = new Map();
   for(const entry of auditRows.filter(x=>x.tableName==="item_movements")){
     if(!movementHistory.has(entry.recordId))movementHistory.set(entry.recordId,[]);
