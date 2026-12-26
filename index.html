@@ -4157,7 +4157,7 @@ function printCalculatedReport(){
 }
 
 function pdfFilePart(value){
-  return String(value||"").trim().replace(/[\\\\/:*?"<>|]+/g,"-").replace(/\\s+/g,"_").replace(/-+/g,"-").replace(/^[-_.]+|[-_.]+$/g,"")||"Unknown";
+  return String(value||"").trim().replace(/[\/\\:*?"<>|]+/g,"-").replace(/\s+/g,"_").replace(/-+/g,"-").replace(/^[-_.]+|[-_.]+$/g,"")||"Unknown";
 }
 
 async function downloadCalculatedReportPdf(order){
