@@ -2978,30 +2978,6 @@ function openOrderCalculatedReport(id,shouldPrint){
   }
 }
 let activePdfReportType="Received";
-async function downloadOrderCalculatedReport(id,reportType="View"){
-  const p=store.pos.find(order=>order.id===id);
-  if(!p)return;
-  const originalMoves=store.moves;
-  const originalReportType=activePdfReportType;
-  try{
-    $("hDate").value="";
-    selectedHistory=p.id;
-    activePdfReportType=reportType;
-    // View report includes every movement; Receive and Delivered use their
-    // corresponding worksheet-specific transaction selection.
-    store.moves=originalMoves.filter(move=>
-      move.poId===p.id &&
-      (reportType==="Received" ? move.type==="Received" : true)
-    );
-    renderHistory();
-    await downloadCalculatedReportPdf(p);
-  }finally{
-    store.moves=originalMoves;
-    activePdfReportType=originalReportType;
-    renderHistory();
-  }
-}
-
 function useOrderInMovement(id){
   const p=store.pos.find(order=>order.id===id);
   if(!p)return;
@@ -4118,17 +4094,17 @@ function preparePdfItemMovementLayout(){
   if(activePdfReportType==="Received" || activePdfReportType==="Delivered"){
     clone.querySelectorAll(".item-movement-table tbody tr").forEach(row=>{
       const cells=[...row.cells].map(cell=>cell.textContent.trim());
-      const label=cells.find(value=>/^(Order Quantity|Total Received|Receive Balance|Order vs Received|ORDER VS\\. RECEIVED|Total Delivered|Balance for Delivery)/i.test(value))||"";
-      const received=cells.some(value=>/^Received(?:\\s|$)/i.test(value));
-      const delivered=cells.some(value=>/^Delivered(?:\\s|$)/i.test(value));
+      const label=cells.find(value=>/^(Order Quantity|Total Received|Receive Balance|Order vs Received|ORDER VS\. RECEIVED|Total Delivered|Balance for Delivery)/i.test(value))||"";
+      const received=cells.some(value=>/^Received(?:\s|$)/i.test(value));
+      const delivered=cells.some(value=>/^Delivered(?:\s|$)/i.test(value));
       if(activePdfReportType==="Received" && (delivered || /^Total Delivered$/i.test(label) || /^Balance for Delivery/i.test(label)))row.remove();
       if(activePdfReportType==="Delivered" && received)row.remove();
     });
     clone.querySelectorAll(".inciem-report-table tbody tr").forEach(row=>{
       const cells=[...row.cells].map(cell=>cell.textContent.trim());
-      const label=cells.find(value=>/^(Order Quantity|Total Received|Receive Balance|Order vs Received|ORDER VS\\. RECEIVED|Total Delivered|Balance for Delivery)/i.test(value))||"";
-      const received=cells.some(value=>/^Received(?:\\s|$)/i.test(value));
-      const delivered=cells.some(value=>/^Delivered(?:\\s|$)/i.test(value));
+      const label=cells.find(value=>/^(Order Quantity|Total Received|Receive Balance|Order vs Received|ORDER VS\. RECEIVED|Total Delivered|Balance for Delivery)/i.test(value))||"";
+      const received=cells.some(value=>/^Received(?:\s|$)/i.test(value));
+      const delivered=cells.some(value=>/^Delivered(?:\s|$)/i.test(value));
       if(activePdfReportType==="Received" && (delivered || /^Total Delivered$/i.test(label) || /^Balance for Delivery/i.test(label)))row.remove();
       if(activePdfReportType==="Delivered" && received)row.remove();
     });
@@ -4363,16 +4339,6 @@ function cleanupPdfItemMovementLayout(){
 
 window.addEventListener("beforeprint",preparePdfItemMovementLayout);
 window.addEventListener("afterprint",cleanupPdfItemMovementLayout);
-
-function printCalculatedReport(){
-  if(!selectedHistory){
-    alert("Select a Order Entry first.");
-    return;
-  }
-  activePdfReportType="View";
-  preparePdfItemMovementLayout();
-  window.print();
-}
 
 function printCalculatedReport(reportType="View"){
   if(!selectedHistory){
