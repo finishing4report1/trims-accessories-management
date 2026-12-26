@@ -4159,7 +4159,7 @@ function preparePdfItemMovementLayout(){
         }
         cols[cols.length-1].style.width="5%";
       }
-      if(body && activePdfReportType!=="Delivered"){
+      if(body && activePdfReportType==="Received"){
         [...body.rows].forEach(row=>{
           const typeLabel=row.cells[3]?.textContent.trim()||"";
           if(/^Total Delivered$/i.test(typeLabel) ||
