@@ -4089,24 +4089,27 @@ function preparePdfItemMovementLayout(){
   // PDF should show only order identity and movement quantities, not audit metadata.
   clone.querySelector(".audit-history-section")?.remove();
   clone.querySelectorAll(".audit-summary").forEach(node=>node.remove());
-  // Match the uploaded Excel worksheets: Receive contains receive-only
-  // activity; Delivered contains delivery activity plus receive summary rows.
+  // Match the requested Excel worksheets. Receive keeps order quantity,
+  // date-wise received entries, receive total/balance and order-vs-received.
+  // Delivered keeps order quantity, cumulative total received, date-wise
+  // delivered entries, total delivered and delivery balance only.
   if(activePdfReportType==="Received" || activePdfReportType==="Delivered"){
     clone.querySelectorAll(".item-movement-table tbody tr").forEach(row=>{
       const cells=[...row.cells].map(cell=>cell.textContent.trim());
-      const label=cells.find(value=>/^(Order Quantity|Total Received|Receive Balance|Order vs Received|ORDER VS\. RECEIVED|Total Delivered|Balance for Delivery)/i.test(value))||"";
-      const received=cells.some(value=>/^Received(?:\s|$)/i.test(value));
-      const delivered=cells.some(value=>/^Delivered(?:\s|$)/i.test(value));
-      if(activePdfReportType==="Received" && (delivered || /^Total Delivered$/i.test(label) || /^Balance for Delivery/i.test(label)))row.remove();
-      if(activePdfReportType==="Delivered" && received)row.remove();
-    });
-    clone.querySelectorAll(".inciem-report-table tbody tr").forEach(row=>{
-      const cells=[...row.cells].map(cell=>cell.textContent.trim());
-      const label=cells.find(value=>/^(Order Quantity|Total Received|Receive Balance|Order vs Received|ORDER VS\. RECEIVED|Total Delivered|Balance for Delivery)/i.test(value))||"";
-      const received=cells.some(value=>/^Received(?:\s|$)/i.test(value));
-      const delivered=cells.some(value=>/^Delivered(?:\s|$)/i.test(value));
-      if(activePdfReportType==="Received" && (delivered || /^Total Delivered$/i.test(label) || /^Balance for Delivery/i.test(label)))row.remove();
-      if(activePdfReportType==="Delivered" && received)row.remove();
+      const isInseam=row.closest("table")?.classList.contains("inciem-report-table");
+      const typeText=(row.cells[isInseam?4:3]?.textContent||"").trim();
+      const label=cells.find(value=>/^(Order Quantity|Total Received|Receive Balance|Balance for Receive|Order vs Received|ORDER VS\\. RECEIVED|Total Delivered|Balance for Delivery)/i.test(value))||"";
+      const received=/^Received(?:\\b|\\s|—|-)/i.test(typeText);
+      const delivered=/^Delivered(?:\\b|\\s|—|-)/i.test(typeText);
+      if(activePdfReportType==="Received" &&
+        (delivered || /^Total Delivered$/i.test(label) || /^Balance for Delivery/i.test(label))){
+        row.remove();
+      }
+      if(activePdfReportType==="Delivered" &&
+        (received || /^Receive Balance/i.test(label) || /^Balance for Receive/i.test(label) ||
+         /^Order vs Received/i.test(label) || /^ORDER VS\\. RECEIVED/i.test(label))){
+        row.remove();
+      }
     });
   }
   // Remove explanatory calculation notes below the report tables from the PDF only.
