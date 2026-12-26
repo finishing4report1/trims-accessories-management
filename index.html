@@ -1120,6 +1120,10 @@ Received & Delivered transactions are saved to Appwrite Cloud. Select a saved Or
 <label for="mItem">Item Name</label>
 <select id="mItem"></select>
 </div>
+<div id="deliveredToWrap" hidden>
+<label for="mDeliveredTo">Delivered to (Recipient Name)</label>
+<input id="mDeliveredTo" type="text" maxlength="120" placeholder="Enter recipient's name" autocomplete="name">
+</div>
 
 <div>
 <label for="mMode">Item Mode</label>
@@ -2930,19 +2934,24 @@ function renderAllOrders(){
   refreshSearchableSelect("allOrdersSelect");
 }
 
+let activePdfReportType="Received";
 async function downloadOrderCalculatedReport(id,reportType="Received"){
   const p=store.pos.find(order=>order.id===id);
   if(!p)return;
-  // Each All Orders button exports only its own movement type.
   const originalMoves=store.moves;
+  const originalReportType=activePdfReportType;
   try{
     $("hDate").value="";
     selectedHistory=p.id;
-    store.moves=originalMoves.filter(move=>move.poId===p.id&&move.type===reportType);
+    activePdfReportType=reportType;
+    store.moves=reportType==="Delivered"
+      ?originalMoves.filter(move=>move.poId===p.id)
+      :originalMoves.filter(move=>move.poId===p.id&&move.type==="Received");
     renderHistory();
     await downloadCalculatedReportPdf(p);
   }finally{
     store.moves=originalMoves;
+    activePdfReportType=originalReportType;
     renderHistory();
   }
 }
@@ -3304,7 +3313,13 @@ function checkMoveDuplicate(){
 }
 
 $("mDate").onchange=checkMoveDuplicate;
-$("mType").onchange=()=>{checkMoveDuplicate();renderMovementSummary();};
+function updateDeliveredToVisibility(){
+  const delivered=$("mType").value==="Delivered";
+  $("deliveredToWrap").hidden=!delivered;
+  if(!delivered)$("mDeliveredTo").value="";
+}
+$("mType").onchange=()=>{updateDeliveredToVisibility();checkMoveDuplicate();renderMovementSummary();};
+updateDeliveredToVisibility();
 
 $("clearMovement").onclick=()=>{
   document.querySelectorAll("[data-mqty]")
@@ -3319,7 +3334,7 @@ async function loadCloudMovements(){
   try{
     const result=await callBackend("GET","/movements");
     if(!Array.isArray(result.movements)) throw new Error("Invalid movement response from backend.");
-    store.moves=result.movements.map(m=>({id:m.id,createdAt:m.createdAt||"",createdBy:m.createdBy||"",createdByName:m.createdByName||"",updatedBy:m.updatedBy||"",updatedAt:m.updatedAt||"",auditHistory:Array.isArray(m.auditHistory)?m.auditHistory:[],poId:m.poId,itemId:m.itemId,item:m.item,date:m.date,type:m.type,values:Array.isArray(m.values)?m.values:[],labels:Array.isArray(m.labels)?m.labels:[],inciemLabels:Array.isArray(m.inciemLabels)?m.inciemLabels:[]}));
+    store.moves=result.movements.map(m=>({id:m.id,createdAt:m.createdAt||"",createdBy:m.createdBy||"",createdByName:m.createdByName||"",updatedBy:m.updatedBy||"",updatedAt:m.updatedAt||"",deliveredTo:m.deliveredTo||"",auditHistory:Array.isArray(m.auditHistory)?m.auditHistory:[],poId:m.poId,itemId:m.itemId,item:m.item,date:m.date,type:m.type,values:Array.isArray(m.values)?m.values:[],labels:Array.isArray(m.labels)?m.labels:[],inciemLabels:Array.isArray(m.inciemLabels)?m.inciemLabels:[]}));
     movementsReady=true;
     renderTransactions();
     searchHistory();
@@ -3352,9 +3367,11 @@ $("saveMovement").onclick=async()=>{
     const inciemLabels=movementInseamLabels();
     const path=editingMovementId?"/movements/"+encodeURIComponent(editingMovementId):"/movements";
     const method=editingMovementId?"PUT":"POST";
+    const deliveredTo=movement.type==="Delivered"?$("mDeliveredTo").value.trim():"";
+    if(movement.type==="Delivered"&&!deliveredTo){showMessage("mMsg","Enter the recipient's name in Delivered to.",true);checkMoveDuplicate();return;}
     const payload=editingMovementId
-      ?{date:movement.date,type:movement.type,labels,inciemLabels,values}
-      :{poId:activePo.id,itemId:item.id,date:movement.date,type:movement.type,labels,inciemLabels,values};
+      ?{date:movement.date,type:movement.type,labels,inciemLabels,values,deliveredTo}
+      :{poId:activePo.id,itemId:item.id,date:movement.date,type:movement.type,labels,inciemLabels,values,deliveredTo};
     const result=await callBackend(method,path,payload);
     editingMovementId=null;
     movementEditLabels=null;
@@ -3378,6 +3395,8 @@ $("cancelMovementEdit").onclick=()=>{
   $("cancelMovementEdit").hidden=true;
   $("mDate").value="";
   $("mType").value="Received";
+  $("mDeliveredTo").value="";
+  updateDeliveredToVisibility();
   document.querySelectorAll("[data-mqty]").forEach(e=>e.value="");
   movementTotal();
   showMessage("mMsg","Edit cancelled.");
@@ -3412,6 +3431,8 @@ function startEditMovement(movementId){
   renderMovementEditor();
   $("mDate").value=dateInputValue(m.date);
   $("mType").value=m.type;
+  $("mDeliveredTo").value=m.deliveredTo||"";
+  updateDeliveredToVisibility();
   // page("movement") calls refreshMovement(), which rebuilds the quantity
   // inputs. Switch pages before restoring saved values so they are not cleared.
   page("movement");
@@ -3870,11 +3891,12 @@ function renderHistory(){
         const addMovementRows=(list,totals)=>list.map(movement=>{
           const enteredBy=String(movement.createdByName||"").replace(/\s*\([^()]*\d[^()]*\)\s*$/,"").trim()||"Account name unavailable";
           const receivedBy=movement.type==="Received"?'<small class="pdf-received-by">'+esc(enteredBy)+'</small>':"";
+          const deliveredBy=movement.type==="Delivered"?'<small class="pdf-delivery-meta">Reporter: '+esc(enteredBy)+'<br>Delivered to: '+esc(movement.deliveredTo||"Name unavailable")+'</small>':"";
           const values=inciemValues(movement,incName);
           if(!values.some(value=>value!==0))return "";
           values.forEach((value,index)=>totals[index]+=value);
           return `<tr><td></td><td></td><td>${esc(formatDate(movement.date))}</td>
-            <td>${esc(movement.type)}${receivedBy}</td>${cells(values)}<td>${sumValues(values).toLocaleString()}</td></tr>`;
+            <td>${esc(movement.type)}${receivedBy}${deliveredBy}</td>${cells(values)}<td>${sumValues(values).toLocaleString()}</td></tr>`;
         }).join("");
         const received= headers.map(()=>0);
         const delivered=headers.map(()=>0);
@@ -3914,6 +3936,7 @@ function renderHistory(){
     const movementRows=(list,valuesTotal)=>list.map(movement=>{
       const enteredBy=String(movement.createdByName||"").replace(/\s*\([^()]*\d[^()]*\)\s*$/,"").trim()||"Account name unavailable";
       const receivedBy=movement.type==="Received"?'<small class="pdf-received-by">'+esc(enteredBy)+'</small>':"";
+      const deliveredBy=movement.type==="Delivered"?'<small class="pdf-delivery-meta">Reporter: '+esc(enteredBy)+'<br>Delivered to: '+esc(movement.deliveredTo||"Name unavailable")+'</small>':"";
       const hasInseam=Array.isArray(movement.inciemLabels)&&movement.inciemLabels.some(Boolean);
       if(hasInseam){
         const names=[...new Set(movement.inciemLabels.filter(Boolean))];
@@ -3921,14 +3944,14 @@ function renderHistory(){
           const values=headers.map(size=>movement.values.reduce((sum,value,index)=>
             sum+(movement.inciemLabels[index]===name&&movement.labels[index]===size?value:0),0));
           values.forEach((value,index)=>{valuesTotal[index]+=value;});
-          return `<tr><td>${esc(formatDate(movement.date))}</td><td>${esc(movement.type+" — "+name)}${receivedBy}</td>
+          return `<tr><td>${esc(formatDate(movement.date))}</td><td>${esc(movement.type+" — "+name)}${receivedBy}${deliveredBy}</td>
             ${cells(values)}<td>${total(values).toLocaleString()}</td></tr>`;
         }).join("");
       }
       const values=headers.map(size=>movement.values.reduce((sum,value,index)=>
         sum+((movement.labels?.[index]||headers[index])===size?value:0),0));
       values.forEach((value,index)=>{valuesTotal[index]+=value;});
-      return `<tr><td>${esc(formatDate(movement.date))}</td><td>${esc(movement.type)}${receivedBy}</td>
+      return `<tr><td>${esc(formatDate(movement.date))}</td><td>${esc(movement.type)}${receivedBy}${deliveredBy}</td>
         ${cells(values)}<td>${total(values).toLocaleString()}</td></tr>`;
     }).join("");
 
