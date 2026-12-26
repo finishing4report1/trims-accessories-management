@@ -4143,12 +4143,14 @@ function preparePdfItemMovementLayout(){
       const cols=table.querySelectorAll("colgroup col");
       if(cols.length>=6){
         const sizeCount=cols.length-5;
-        // Keep the exact same 100% column proportions on every device.
-        // Item 9%, INSEAM 5%, Date 7%, Type 13%, sizes 61%, Total 5%.
-        const widths=[9,5,7,13];
+        // Receive PDF: reduce Item, INSEAM and Challan columns while
+        // allowing the freed space to expand the Type/size columns.
+        const isReceivePdf=activePdfReportType==="Received";
+        const widths=isReceivePdf?[3.6,2,7,6.5]:[9,5,7,13];
+        const totalWidth=isReceivePdf?100-widths.reduce((sum,width)=>sum+width,0)-5:61;
         widths.forEach((width,index)=>{cols[index].style.width=width+"%";});
         for(let index=4;index<cols.length-1;index++){
-          cols[index].style.width=(61/sizeCount)+"%";
+          cols[index].style.width=(totalWidth/sizeCount)+"%";
         }
         cols[cols.length-1].style.width="5%";
       }
@@ -4180,7 +4182,11 @@ function preparePdfItemMovementLayout(){
         table.insertBefore(colgroup,table.firstChild);
       }
       colgroup.innerHTML="";
-      [9,7,13,...Array(sizeCount).fill(66/sizeCount),5].forEach(width=>{
+      const isReceivePdf=activePdfReportType==="Received";
+      const itemWidth=isReceivePdf?3.6:9;
+      const challanWidth=isReceivePdf?6.5:13;
+      const distributedWidth=isReceivePdf?100-itemWidth-7-challanWidth-5:66;
+      [itemWidth,7,challanWidth,...Array(sizeCount).fill(distributedWidth/sizeCount),5].forEach(width=>{
         const col=document.createElement("col");
         col.style.width=width+"%";
         colgroup.appendChild(col);
@@ -4383,7 +4389,8 @@ async function downloadCalculatedReportPdf(order){
       #pdfPrintReport .inciem-report-table th:nth-child(1),#pdfPrintReport .inciem-report-table td:nth-child(1){width:9%!important;max-width:9%!important;text-align:left!important;font-weight:700!important;font-size:6pt!important}
       #pdfPrintReport .inciem-report-table th:nth-child(2),#pdfPrintReport .inciem-report-table td:nth-child(2){width:5%!important;max-width:5%!important;font-size:6pt!important}
       #pdfPrintReport .inciem-report-table th:nth-child(3),#pdfPrintReport .inciem-report-table td:nth-child(3){width:7%!important;max-width:7%!important;font-size:5.5pt!important}
-      #pdfPrintReport .inciem-report-table th:nth-child(4),#pdfPrintReport .inciem-report-table td:nth-child(4){width:13%!important;max-width:13%!important;font-size:5.8pt!important}
+      #pdfPrintReport .inciem-report-table th:nth-child(4),#pdfPrintReport .inciem-report-table td:nth-child(4){font-size:5.8pt!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important}
+      #pdfPrintReport .item-movement-table:not(.inciem-report-table) th:nth-child(3),#pdfPrintReport .item-movement-table:not(.inciem-report-table) td:nth-child(3){white-space:normal!important;overflow-wrap:anywhere!important;word-break:break-word!important}
       #pdfPrintReport .inciem-report-table th:last-child,#pdfPrintReport .inciem-report-table td:last-child{width:5%!important;max-width:5%!important;font-size:5.5pt!important}
       #pdfPrintReport .inciem-report-table tr{break-inside:avoid!important}
       #pdfPrintReport .pdf-item-name{font-weight:800!important;font-size:8pt!important;min-width:0!important}
