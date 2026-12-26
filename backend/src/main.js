@@ -666,18 +666,20 @@ GET PURCHASE ORDERS
 
 async function getPurchaseOrders(req, res) {
 
-  await authenticate(
-    req,
-    ["admin", "reporter", "viewer"]
-  );
-
+  await authenticate(req, ["admin", "reporter"]);
   const db = dbClient(req);
-
-  const orders = await listAllRows(
-    db,
-    TABLES.orders
-  );
-
+  const orders = await listAllRows(db, TABLES.orders);
+  const allHistory = await listAllRows(db, TABLES.history);
+  const historyByOrder = new Map();
+  for (const entry of allHistory.filter(x=>x.tableName==="purchase_orders")) {
+    if (!historyByOrder.has(entry.recordId)) historyByOrder.set(entry.recordId, []);
+    let snapshot={}; try { snapshot=JSON.parse(entry.beforeJson||"{}"); } catch {}
+    historyByOrder.get(entry.recordId).push({
+      id:entry.$id, editorId:entry.editorId, editorName:snapshot.actorName||"",
+      action:snapshot.action||"edited", editedAt:entry.editedAt||entry.$createdAt||"",
+      changes:{before:snapshot.before??null,after:snapshot.after??null}
+    });
+  }
   const output = [];
 
   for (const order of orders) {
@@ -708,7 +710,8 @@ async function getPurchaseOrders(req, res) {
       inciemData: (()=>{try{return order.inciemData?JSON.parse(order.inciemData):null;}catch{return null;}})(),
 
       createdBy: order.createdBy,
-
+      createdAt: order.$createdAt || "",
+      auditHistory: (historyByOrder.get(order.$id)||[]).sort((a,b)=>String(b.editedAt).localeCompare(String(a.editedAt))),
       sizes: related.sizes.map(s => ({
         id: s.$id,
         size: s.sizeLabel,
@@ -830,6 +833,10 @@ async function createPurchaseOrder(
       data.items,
       createdIds
     );
+    await saveEditHistory(db,"purchase_orders",order.$id,user,null,{
+      order:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total},
+      sizes:data.sizes,items:data.items,inciemData:data.inciemData||null
+    },"created");
 
   } catch (err) {
 
@@ -912,9 +919,10 @@ async function saveEditHistory(
   db,
   tableName,
   recordId,
-  userId,
+  user,
   before,
-  after
+  after,
+  action="edited"
 ) {
 
   return db.createRow({
@@ -931,7 +939,7 @@ async function saveEditHistory(
 
       recordId,
 
-      editorId: userId,
+      editorId: user.id,
 
       editedAt:
         new Date().toISOString(),
@@ -939,7 +947,7 @@ async function saveEditHistory(
       // The Appwrite edit_history table has a column limit.
       // Keep both snapshots together in the existing beforeJson field.
       beforeJson:
-        JSON.stringify({ before, after })
+        JSON.stringify({ before, after, actorName:user.name||"", action })
 
     }
 
@@ -1047,7 +1055,7 @@ async function updatePurchaseOrder(req,res,orderId,errorLog) {
       if(row.isActive===false) await db.updateRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id,data:{isActive:true}});
     }
     await db.updateRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId,data:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total,inciemData:data.inciemData?JSON.stringify(data.inciemData):"",updatedAt:new Date().toISOString()}});
-    await saveEditHistory(db,"purchase_orders",orderId,user.id,before,{order:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total},sizes:data.sizes,items:requestedItems,inciemData:data.inciemData});
+    await saveEditHistory(db,"purchase_orders",orderId,user,before,{order:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total},sizes:data.sizes,items:requestedItems,inciemData:data.inciemData});
     // Delete removed size rows only after the replacement structure and header
     // have been saved successfully.
     for(const row of related.sizes){
@@ -1220,6 +1228,13 @@ async function getMovements(req, res) {
     listAllRows(db, TABLES.sizes)
   ]);
   const details = await listAllRows(db, TABLES.movementDetails);
+  const auditRows = await listAllRows(db,TABLES.history);
+  const movementHistory = new Map();
+  for(const entry of auditRows.filter(x=>x.tableName==="item_movements")){
+    if(!movementHistory.has(entry.recordId))movementHistory.set(entry.recordId,[]);
+    let snapshot={};try{snapshot=JSON.parse(entry.beforeJson||"{}");}catch{}
+    movementHistory.get(entry.recordId).push({id:entry.$id,editorId:entry.editorId,editorName:snapshot.actorName||"",action:snapshot.action||"edited",editedAt:entry.editedAt||entry.$createdAt||"",changes:{before:snapshot.before??null,after:snapshot.after??null}});
+  }
   const orderById = new Map(orders.map(x => [x.$id, x]));
   const itemById = new Map(items.map(x => [x.$id, x]));
   const sizesByPo = new Map();
@@ -1247,7 +1262,7 @@ async function getMovements(req, res) {
       ? detailRows.map(d=>d.inciemLabel||"")
       : labels.map(()=> "");
     return {
-      id: m.$id, createdAt: m.$createdAt || m.updatedAt || "", poId: m.poId, itemId: m.itemId,
+      id: m.$id, createdAt: m.$createdAt || "", createdBy:m.createdBy||"", createdByName:"", updatedBy:m.updatedBy||"", updatedAt:m.updatedAt||"", auditHistory:(movementHistory.get(m.$id)||[]).sort((a,b)=>String(b.editedAt).localeCompare(String(a.editedAt))), poId: m.poId, itemId: m.itemId,
       item: m.itemNameSnapshot || item?.itemName || "Unknown item",
       date: m.reportDate?.slice(0,10) || "",
       type: m.movementType,
@@ -1277,6 +1292,7 @@ async function updateMovement(req,res,movementId) {
   const db = dbClient(req);
   const movement = await db.getRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:movementId});
   const details = await listAllRows(db,TABLES.movementDetails,[Query.equal("movementId",movementId)]);
+  const beforeSnapshot={date:movement.reportDate,movementType:movement.movementType,totalQty:movement.totalQty,values:details.map(d=>({label:d.sizeLabel,inciem:d.inciemLabel||"",quantity:d.quantity}))};
   if (details.length !== values.length) {
     throw httpError(409,"Saved quantity structure does not match this edit. No changes were made.");
   }
@@ -1297,6 +1313,7 @@ async function updateMovement(req,res,movementId) {
     await db.updateRow({databaseId:DATABASE,tableId:TABLES.movementDetails,rowId:detailByKey.get(keys[i]).$id,data:{quantity:values[i]}});
   }
   const totalQty = values.reduce((sum,value)=>sum+value,0);
+  const afterSnapshot={date:toDateTime(date),movementType:type,totalQty,values:labels.map((label,i)=>({label,inciem:inciemLabels[i]||"",quantity:values[i]}))};
   await db.updateRow({databaseId:DATABASE,tableId:TABLES.movements,rowId:movementId,data:{
     reportDate:toDateTime(date),
     movementType:type,
@@ -1304,6 +1321,7 @@ async function updateMovement(req,res,movementId) {
     updatedBy:user.id,
     updatedAt:new Date().toISOString()
   }});
+  await saveEditHistory(db,"item_movements",movementId,user,beforeSnapshot,afterSnapshot,"edited");
   return respond(res,200,{success:true,message:"Transaction updated successfully.",movementId,totalQty});
 }
 
@@ -1375,6 +1393,10 @@ async function createMovement(req, res) {
         movementId:movement.$id,sizeLabel:labels[i],inciemLabel:inciemLabels[i]||"",quantity:values[i]
       }});
     }
+    await saveEditHistory(db,"item_movements",movement.$id,user,null,{
+      date:toDateTime(date),movementType:type,totalQty,
+      values:labels.map((label,i)=>({label,inciem:inciemLabels[i]||"",quantity:values[i]}))
+    },"created");
   } catch (err) {
     if (movement?.$id) {
       try {
