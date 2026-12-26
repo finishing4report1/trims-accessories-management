@@ -682,7 +682,7 @@ GET PURCHASE ORDERS
 
 async function getPurchaseOrders(req, res) {
 
-  await authenticate(req, ["admin", "reporter"]);
+  await authenticate(req, ["admin", "reporter", "viewer"]);
   const db = dbClient(req);
   const [orders,allHistory,userNames] = await Promise.all([
     listAllRows(db,TABLES.orders),listAllRows(db,TABLES.history),listUserNameMap(req)
