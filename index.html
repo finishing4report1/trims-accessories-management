@@ -245,6 +245,15 @@ td input{min-width:78px;padding:8px}
 #reportBody .item-movement-table:not(.inciem-report-table) .summary-label-cell{
   white-space:normal;overflow-wrap:anywhere;text-align:left;padding-left:8px
 }
+#reportBody .item-movement-table .movement-type-cell{
+  white-space:normal;overflow-wrap:anywhere;line-height:1.25
+}
+#reportBody .item-movement-table .pdf-delivery-meta{
+  display:block;white-space:normal;overflow-wrap:anywhere;line-height:1.2;font-size:11px
+}
+#reportBody .item-movement-table .summary-label-cell{
+  white-space:normal;overflow-wrap:anywhere;text-align:left;padding-left:8px
+}
 #reportBody .item-movement-table:not(.inciem-report-table) th:first-child,
 #reportBody .item-movement-table:not(.inciem-report-table) td:first-child{width:10%}
 #reportBody .item-movement-table:not(.inciem-report-table) th:nth-child(2),
@@ -458,6 +467,20 @@ td input{min-width:78px;padding:8px}
    #pdfPrintReport tbody tr{break-inside:avoid!important;page-break-inside:avoid!important}
    #pdfPrintReport .tablewrap{break-inside:auto!important;page-break-inside:auto!important}
   #pdfPrintReport th,#pdfPrintReport td{padding:2px 2px!important;white-space:nowrap!important;overflow-wrap:normal!important;word-break:normal!important;border:1px solid #aeb9c6!important;text-align:center!important;vertical-align:middle!important;line-height:1.1!important}
+  /* Rowspan means the first DOM cell in later rows is not table column 1.
+     Do not apply the narrow first-column width to summary labels. */
+  #pdfPrintReport .summary-label-cell{
+    width:auto!important;white-space:normal!important;overflow-wrap:anywhere!important;
+    word-break:normal!important;text-align:left!important;padding:3px 4px!important
+  }
+  #pdfPrintReport .movement-type-cell{
+    white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;
+    vertical-align:middle!important
+  }
+  #pdfPrintReport .pdf-delivery-meta{
+    display:block!important;font-size:7pt!important;line-height:1.15!important;
+    white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important
+  }
   #pdfPrintReport th:first-child,#pdfPrintReport td:first-child{width:6%!important}
   #pdfPrintReport th:nth-child(2),#pdfPrintReport td:nth-child(2){width:10%!important}
   #pdfPrintReport th:nth-child(3),#pdfPrintReport td:nth-child(3){width:16%!important}
@@ -4020,14 +4043,14 @@ function renderHistory(){
           const values=headers.map(size=>movement.values.reduce((sum,value,index)=>
             sum+(movement.inciemLabels[index]===name&&movement.labels[index]===size?value:0),0));
           values.forEach((value,index)=>{valuesTotal[index]+=value;});
-          return `<tr><td>${esc(formatDate(movement.date))}</td><td>${movement.type==="Received"?esc(movement.challanNumber||"—"):"—"}</td><td>${esc(movement.type+" — "+name)}${receivedBy}${deliveredBy}</td>
+          return `<tr><td>${esc(formatDate(movement.date))}</td><td>${movement.type==="Received"?esc(movement.challanNumber||"—"):"—"}</td><td class="movement-type-cell">${esc(movement.type+" — "+name)}${receivedBy}${deliveredBy}</td>
             ${cells(values)}<td>${total(values).toLocaleString()}</td></tr>`;
         }).join("");
       }
       const values=headers.map(size=>movement.values.reduce((sum,value,index)=>
         sum+((movement.labels?.[index]||headers[index])===size?value:0),0));
       values.forEach((value,index)=>{valuesTotal[index]+=value;});
-      return `<tr><td>${esc(formatDate(movement.date))}</td><td>${movement.type==="Received"?esc(movement.challanNumber||"—"):"—"}</td><td>${esc(movement.type)}${receivedBy}${deliveredBy}</td>
+      return `<tr><td>${esc(formatDate(movement.date))}</td><td>${movement.type==="Received"?esc(movement.challanNumber||"—"):"—"}</td><td class="movement-type-cell">${esc(movement.type)}${receivedBy}${deliveredBy}</td>
         ${cells(values)}<td>${total(values).toLocaleString()}</td></tr>`;
     }).join("");
 
