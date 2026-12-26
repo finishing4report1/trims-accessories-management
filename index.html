@@ -4141,7 +4141,7 @@ function preparePdfItemMovementLayout(){
     const row=labelCell.parentElement;
     if(!row)return;
     const label=document.createElement("td");
-    label.className="summary-label-cell";
+    label.className="screen-inciem-summary-label";
     label.innerHTML=labelCell.innerHTML;
     for(let i=0;i<4;i++)row.insertBefore(document.createElement("td"),labelCell);
     row.replaceChild(label,labelCell);
