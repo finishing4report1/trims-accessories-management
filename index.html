@@ -232,6 +232,7 @@ td input{min-width:78px;padding:8px}
 .movement-summary .summary-total{font-weight:800;background:#edf5ff}
 @media(max-width:680px){.movement-summary{padding:10px}.movement-summary table{font-size:12px}.movement-summary th,.movement-summary td{padding:8px 7px}}
 
+.audit-summary{margin:12px 0;padding:11px 13px;background:#f5f8fd;border:1px solid #d9e3f0;border-radius:9px;font-size:12px;line-height:1.6;white-space:normal}.audit-summary details{margin-top:7px}.audit-summary summary{cursor:pointer;color:#2458ad;font-weight:700}.audit-list{margin:8px 0 0;padding-left:22px}.audit-list li{padding:7px 0;border-bottom:1px solid #e4eaf2}.audit-list li:last-child{border-bottom:0}.audit-list small{color:#66758a}
 .pill{
   background:#e7f7ed;
   color:#127b50;
@@ -1479,6 +1480,27 @@ function formatDate(value){
   return match[3]+"/"+match[2]+"/"+match[1];
 }
 
+function auditTime(value){
+  if(!value)return "—";
+  const date=new Date(value);
+  if(Number.isNaN(date.getTime()))return String(value);
+  return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Dhaka",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}).format(date);
+}
+function auditTimeline(entries){
+  const rows=Array.isArray(entries)?entries:[];
+  if(!rows.length)return '<p class="muted">No detailed edit history is available for this older record.</p>';
+  return '<ol class="audit-list">'+rows.map(entry=>{
+    const label=entry.action==="created"?"Created":"Edited";
+    const who=entry.editorName||("Account ID: "+(entry.editorId||"Unavailable"));
+    return '<li><b>'+esc(label)+'</b> by <b>'+esc(who)+'</b><br><small>'+esc(auditTime(entry.editedAt))+'</small></li>';
+  }).join("")+'</ol>';
+}
+function auditSummary(createdByName,createdAt,history){
+  const edits=(history||[]).filter(x=>x.action!=="created");
+  const latest=edits[0];
+  return '<div class="audit-summary"><div><b>Created by:</b> '+esc(createdByName||"Account ID / legacy record")+' · '+esc(auditTime(createdAt))+'</div><div><b>Last edited:</b> '+(latest?esc(latest.editorName||("Account ID: "+(latest.editorId||"Unavailable")))+" · "+esc(auditTime(latest.editedAt)):"No edits recorded")+'</div><details><summary>View full editing history ('+(history||[]).length+')</summary>'+auditTimeline(history)+'</details></div>';
+}
+
 const dateFilterValue = id => {
   const raw=$(id).value.trim();
   return raw ? (dateToISO(raw) || "__INVALID_DATE__") : "";
@@ -2602,6 +2624,9 @@ async function loadCloudPurchaseOrders(){
     store.pos=result.purchaseOrders.map(p=>({
       id:p.id,
       createdAt:p.createdAt||"",
+      createdBy:p.createdBy||"",
+      createdByName:p.createdByName||"",
+      auditHistory:Array.isArray(p.auditHistory)?p.auditHistory:[],
       date:p.date,
       buyer:p.buyer,
       style:p.style,
@@ -2864,7 +2889,7 @@ function renderAllOrders(){
       <td>${esc(formatDate(p.date))}</td><td>${esc(p.buyer)}</td>
       <td>${esc(p.style)}</td><td>${esc(p.colour)}</td><td>${esc(p.po)}</td>
       <td>${total.toLocaleString()}</td><td>${p.items.length}</td>
-      <td><div class="action-group">
+      <td>${auditSummary(p.createdByName,p.createdAt,p.auditHistory)}<div class="action-group">
         <button class="btn" data-use-order="${esc(p.id)}" type="button">Received & Delivered</button>
         <button class="btn success" data-report-order="${esc(p.id)}" type="button">Report</button>
         ${canEdit()?'<button class="btn light" data-edit-po="'+esc(p.id)+'" type="button">Edit</button>':''}
@@ -3278,7 +3303,7 @@ async function loadCloudMovements(){
   try{
     const result=await callBackend("GET","/movements");
     if(!Array.isArray(result.movements)) throw new Error("Invalid movement response from backend.");
-    store.moves=result.movements.map(m=>({id:m.id,createdAt:m.createdAt||"",poId:m.poId,itemId:m.itemId,item:m.item,date:m.date,type:m.type,values:Array.isArray(m.values)?m.values:[],labels:Array.isArray(m.labels)?m.labels:[],inciemLabels:Array.isArray(m.inciemLabels)?m.inciemLabels:[]}));
+    store.moves=result.movements.map(m=>({id:m.id,createdAt:m.createdAt||"",createdBy:m.createdBy||"",createdByName:m.createdByName||"",updatedBy:m.updatedBy||"",updatedAt:m.updatedAt||"",auditHistory:Array.isArray(m.auditHistory)?m.auditHistory:[],poId:m.poId,itemId:m.itemId,item:m.item,date:m.date,type:m.type,values:Array.isArray(m.values)?m.values:[],labels:Array.isArray(m.labels)?m.labels:[],inciemLabels:Array.isArray(m.inciemLabels)?m.inciemLabels:[]}));
     movementsReady=true;
     renderTransactions();
     searchHistory();
@@ -3740,6 +3765,7 @@ function renderHistory(){
         <span><b>PO:</b> ${esc(p.po)}</span>
       </div>
       <p class="muted">Order Date: ${esc(formatDate(p.date))}</p>
+      ${auditSummary(p.createdByName,p.createdAt,p.auditHistory)}
       ${selectedReportDate?`<p><b>Quantity calculation date:</b> ${esc(formatDate(selectedReportDate))}</p>`:'<p><b>Quantity calculation:</b> All transaction dates</p>'}
     </div>
   `;
