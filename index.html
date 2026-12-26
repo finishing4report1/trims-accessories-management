@@ -3378,6 +3378,8 @@ $("saveMovement").onclick=async()=>{
     movementEditInseamLabels=null;
     $("saveMovement").textContent="Save to Appwrite Cloud";
     $("cancelMovementEdit").hidden=true;
+    $("mDeliveredTo").value="";
+    updateDeliveredToVisibility();
     const loaded=await loadCloudMovements();
     if(!loaded)throw new Error("Saved, but cloud refresh failed. Check Report History before retrying.");
     document.querySelectorAll("[data-mqty]").forEach(e=>e.value="");
@@ -4320,7 +4322,7 @@ async function downloadCalculatedReportPdf(order){
     report.style.width="1080px";
     report.style.maxWidth="1080px";
     report.style.boxSizing="border-box";
-    const filename=[order.style,order.colour,order.po].map(pdfFilePart).join("_")+".pdf";
+    const filename=[order.style,order.colour,order.po,...(activePdfReportType==="Delivered"?["Delivered_Report"]:["Receive_Report"])].map(pdfFilePart).join("_")+".pdf";
     await window.html2pdf().set({
       margin:[5.08,5.08,5.08,5.08],
       filename,
