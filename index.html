@@ -1222,6 +1222,7 @@ Clear Filters
 <th>Item</th>
 <th>Size-wise Quantities</th>
 <th>Total</th>
+<th>Created / Editing History</th>
 <th>Actions</th>
 </tr>
 </thead>
@@ -3502,6 +3503,7 @@ function renderTransactions(){
       <td>${esc(m.item)}</td>
       <td>${quantities}</td>
       <td>${total.toLocaleString()}</td>
+      <td>${auditSummary(m.createdByName,m.createdAt,m.auditHistory)}</td>
       <td><div class="action-group">
         ${canEdit()?'<button class="btn light" data-edit-move="'+esc(m.id)+'" type="button">Edit</button>':''}
         ${currentRole==="admin"?'<button class="btn danger" data-delete-move="'+esc(m.id)+'" type="button">Delete</button>':''}
@@ -3509,7 +3511,7 @@ function renderTransactions(){
       </tr>
     `;
   }).join("") ||
-  '<tr><td colspan="10">No matching cloud records.</td></tr>';
+  '<tr><td colspan="11">No matching cloud records.</td></tr>';
   document.querySelectorAll("[data-edit-move]").forEach(btn=>btn.onclick=()=>startEditMovement(btn.dataset.editMove));
 
   document.querySelectorAll("[data-delete-move]").forEach(btn=>btn.onclick=()=>showDeleteWarning("Delete this Received/Delivered transaction and its size-wise quantity details permanently?",async()=>{
