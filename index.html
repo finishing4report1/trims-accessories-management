@@ -54,6 +54,10 @@ p{line-height:1.5}
   font-weight:700
 }
 .btn:hover:not(:disabled){background:#2355ce}
+.btn.success{background:#16834d;color:#fff}
+.btn.purple{background:#7042b8;color:#fff}
+.btn.view-report{background:#fff;color:#17212f;border:2px solid #17212f}
+.btn.print-order{background:#f5c542;color:#332500;border:1px solid #d6a51c}
 .light{
   background:white;
   color:#315a9e;
@@ -1120,6 +1124,10 @@ Received & Delivered transactions are saved to Appwrite Cloud. Select a saved Or
 <label for="mItem">Item Name</label>
 <select id="mItem"></select>
 </div>
+<div id="challanNumberWrap">
+<label for="mChallanNumber">Challan Number <span class="error">*</span></label>
+<input id="mChallanNumber" type="text" maxlength="80" placeholder="Enter Received challan number" autocomplete="off">
+</div>
 <div id="deliveredToWrap" hidden>
 <label for="mDeliveredTo">Delivered to (Recipient Name)</label>
 <input id="mDeliveredTo" type="text" maxlength="120" placeholder="Enter recipient's name" autocomplete="name">
@@ -1226,6 +1234,7 @@ Clear Filters
 <th>Style</th>
 <th>Colour</th>
 <th>PO</th>
+<th>Challan Number</th>
 <th>Item</th>
 <th>Size-wise Quantities</th>
 <th>Total</th>
@@ -1236,6 +1245,7 @@ Clear Filters
 <tbody id="txRows"></tbody>
 </table>
 </div>
+<div class="row" id="reportHistoryPagination" style="justify-content:center;align-items:center;gap:8px;margin-top:14px"></div>
 
 </div>
 
@@ -2905,6 +2915,8 @@ function renderAllOrders(){
         <button class="btn" data-use-order="${esc(p.id)}" type="button">Received & Delivered</button>
         <button class="btn success" data-report-order="${esc(p.id)}" data-report-type="Received" type="button">Receive report</button>
         <button class="btn purple" data-report-order="${esc(p.id)}" data-report-type="Delivered" type="button">Delivered Report</button>
+        <button class="btn view-report" data-view-order-report="${esc(p.id)}" type="button">View Report</button>
+        <button class="btn print-order" data-print-order-report="${esc(p.id)}" type="button">Print</button>
         ${canEdit()?'<button class="btn light" data-edit-po="'+esc(p.id)+'" type="button">Edit</button>':''}
         ${currentRole==="admin"?'<button class="btn danger" data-delete-po="'+esc(p.id)+'" type="button">Delete</button>':''}
       </div></td></tr>`;
@@ -2922,6 +2934,8 @@ function renderAllOrders(){
   }));
   document.querySelectorAll("[data-use-order]").forEach(btn=>btn.onclick=()=>useOrderInMovement(btn.dataset.useOrder));
   document.querySelectorAll("[data-report-order]").forEach(btn=>btn.onclick=()=>downloadOrderCalculatedReport(btn.dataset.reportOrder,btn.dataset.reportType));
+  document.querySelectorAll("[data-view-order-report]").forEach(btn=>btn.onclick=()=>openOrderCalculatedReport(btn.dataset.viewOrderReport,false));
+  document.querySelectorAll("[data-print-order-report]").forEach(btn=>btn.onclick=()=>openOrderCalculatedReport(btn.dataset.printOrderReport,true));
   $("allOrdersSelect").innerHTML='<option value="">All orders</option>'+orders.map(p=>
     `<option value="${esc(p.id)}">${esc(p.buyer)} · ${esc(p.style)} · ${esc(p.colour)} · PO ${esc(p.po)}</option>`
   ).join("");
@@ -2934,6 +2948,20 @@ function renderAllOrders(){
   refreshSearchableSelect("allOrdersSelect");
 }
 
+function openOrderCalculatedReport(id,shouldPrint){
+  const p=store.pos.find(order=>order.id===id);
+  if(!p)return;
+  selectedHistory=p.id;
+  $("hDate").value="";
+  $("hBuyer").value=p.buyer;
+  $("hStyle").value=p.style;
+  $("hColour").value=p.colour;
+  $("hPo").value=p.po;
+  searchHistory();
+  page("calc");
+  renderHistory();
+  if(shouldPrint)setTimeout(()=>window.print(),250);
+}
 let activePdfReportType="Received";
 async function downloadOrderCalculatedReport(id,reportType="Received"){
   const p=store.pos.find(order=>order.id===id);
@@ -3316,7 +3344,9 @@ $("mDate").onchange=checkMoveDuplicate;
 function updateDeliveredToVisibility(){
   const delivered=$("mType").value==="Delivered";
   $("deliveredToWrap").hidden=!delivered;
+  $("challanNumberWrap").hidden=delivered;
   if(!delivered)$("mDeliveredTo").value="";
+  if(delivered)$("mChallanNumber").value="";
 }
 $("mType").onchange=()=>{updateDeliveredToVisibility();checkMoveDuplicate();renderMovementSummary();};
 updateDeliveredToVisibility();
@@ -3334,7 +3364,7 @@ async function loadCloudMovements(){
   try{
     const result=await callBackend("GET","/movements");
     if(!Array.isArray(result.movements)) throw new Error("Invalid movement response from backend.");
-    store.moves=result.movements.map(m=>({id:m.id,createdAt:m.createdAt||"",createdBy:m.createdBy||"",createdByName:m.createdByName||"",updatedBy:m.updatedBy||"",updatedAt:m.updatedAt||"",deliveredTo:m.deliveredTo||"",auditHistory:Array.isArray(m.auditHistory)?m.auditHistory:[],poId:m.poId,itemId:m.itemId,item:m.item,date:m.date,type:m.type,values:Array.isArray(m.values)?m.values:[],labels:Array.isArray(m.labels)?m.labels:[],inciemLabels:Array.isArray(m.inciemLabels)?m.inciemLabels:[]}));
+    store.moves=result.movements.map(m=>({id:m.id,createdAt:m.createdAt||"",createdBy:m.createdBy||"",createdByName:m.createdByName||"",updatedBy:m.updatedBy||"",updatedAt:m.updatedAt||"",deliveredTo:m.deliveredTo||"",challanNumber:m.challanNumber||"",auditHistory:Array.isArray(m.auditHistory)?m.auditHistory:[],poId:m.poId,itemId:m.itemId,item:m.item,date:m.date,type:m.type,values:Array.isArray(m.values)?m.values:[],labels:Array.isArray(m.labels)?m.labels:[],inciemLabels:Array.isArray(m.inciemLabels)?m.inciemLabels:[]}));
     movementsReady=true;
     renderTransactions();
     searchHistory();
@@ -3368,10 +3398,12 @@ $("saveMovement").onclick=async()=>{
     const path=editingMovementId?"/movements/"+encodeURIComponent(editingMovementId):"/movements";
     const method=editingMovementId?"PUT":"POST";
     const deliveredTo=movement.type==="Delivered"?$("mDeliveredTo").value.trim():"";
+    const challanNumber=movement.type==="Received"?$("mChallanNumber").value.trim():"";
     if(movement.type==="Delivered"&&!deliveredTo){showMessage("mMsg","Enter the recipient's name in Delivered to.",true);checkMoveDuplicate();return;}
+    if(movement.type==="Received"&&!challanNumber){showMessage("mMsg","Challan Number is required for every Received transaction.",true);$("mChallanNumber").focus();checkMoveDuplicate();return;}
     const payload=editingMovementId
-      ?{date:movement.date,type:movement.type,labels,inciemLabels,values,deliveredTo}
-      :{poId:activePo.id,itemId:item.id,date:movement.date,type:movement.type,labels,inciemLabels,values,deliveredTo};
+      ?{date:movement.date,type:movement.type,labels,inciemLabels,values,deliveredTo,challanNumber}
+      :{poId:activePo.id,itemId:item.id,date:movement.date,type:movement.type,labels,inciemLabels,values,deliveredTo,challanNumber};
     const result=await callBackend(method,path,payload);
     editingMovementId=null;
     movementEditLabels=null;
@@ -3379,6 +3411,7 @@ $("saveMovement").onclick=async()=>{
     $("saveMovement").textContent="Save to Appwrite Cloud";
     $("cancelMovementEdit").hidden=true;
     $("mDeliveredTo").value="";
+    $("mChallanNumber").value="";
     updateDeliveredToVisibility();
     const loaded=await loadCloudMovements();
     if(!loaded)throw new Error("Saved, but cloud refresh failed. Check Report History before retrying.");
@@ -3398,6 +3431,7 @@ $("cancelMovementEdit").onclick=()=>{
   $("mDate").value="";
   $("mType").value="Received";
   $("mDeliveredTo").value="";
+  $("mChallanNumber").value="";
   updateDeliveredToVisibility();
   document.querySelectorAll("[data-mqty]").forEach(e=>e.value="");
   movementTotal();
@@ -3434,6 +3468,7 @@ function startEditMovement(movementId){
   $("mDate").value=dateInputValue(m.date);
   $("mType").value=m.type;
   $("mDeliveredTo").value=m.deliveredTo||"";
+  $("mChallanNumber").value=m.challanNumber||"";
   updateDeliveredToVisibility();
   // page("movement") calls refreshMovement(), which rebuilds the quantity
   // inputs. Switch pages before restoring saved values so they are not cleared.
@@ -3458,6 +3493,8 @@ function startEditMovement(movementId){
   showMessage("mMsg","Editing saved transaction. Update the date, type or quantities, then click Update Transaction.");
 }
 
+let reportHistoryPage=1;
+const REPORT_HISTORY_PAGE_SIZE=10;
 function renderTransactions(){
   const date=dateFilterValue("txDate");
   const query=norm($("txSearch").value);
@@ -3508,7 +3545,10 @@ function renderTransactions(){
     return String(b.m.id||"").localeCompare(String(a.m.id||""));
   });
 
-  $("txRows").innerHTML=records.map(({m,p})=>{
+  const pageCount=Math.max(1,Math.ceil(records.length/REPORT_HISTORY_PAGE_SIZE));
+  reportHistoryPage=Math.min(Math.max(1,reportHistoryPage),pageCount);
+  const visibleRecords=records.slice((reportHistoryPage-1)*REPORT_HISTORY_PAGE_SIZE,reportHistoryPage*REPORT_HISTORY_PAGE_SIZE);
+  $("txRows").innerHTML=visibleRecords.map(({m,p})=>{
     const item=p.items.find(
       i=>i.name===m.item
     );
@@ -3538,6 +3578,7 @@ function renderTransactions(){
       <td>${esc(p.style)}</td>
       <td>${esc(p.colour)}</td>
       <td>${esc(p.po)}</td>
+      <td>${m.type==="Received"?esc(m.challanNumber||"—"):"—"}</td>
       <td>${esc(m.item)}</td>
       <td>${quantities}</td>
       <td>${total.toLocaleString()}</td>
@@ -3550,6 +3591,11 @@ function renderTransactions(){
     `;
   }).join("") ||
   '<tr><td colspan="11">No matching cloud records.</td></tr>';
+  const pagination=$("reportHistoryPagination");
+  pagination.innerHTML='<span class="muted">Page '+reportHistoryPage+' of '+pageCount+' · '+records.length+' report(s)</span>'+
+    (reportHistoryPage>1?'<button class="btn light" data-history-page="'+(reportHistoryPage-1)+'" type="button">Previous</button>':'')+
+    (reportHistoryPage<pageCount?'<button class="btn light" data-history-page="'+(reportHistoryPage+1)+'" type="button">Next</button>':'');
+  pagination.querySelectorAll("[data-history-page]").forEach(button=>button.onclick=()=>{reportHistoryPage=Number(button.dataset.historyPage);renderTransactions();});
   document.querySelectorAll("[data-edit-move]").forEach(btn=>btn.onclick=()=>startEditMovement(btn.dataset.editMove));
 
   document.querySelectorAll("[data-delete-move]").forEach(btn=>btn.onclick=()=>showDeleteWarning("Delete this Received/Delivered transaction and its size-wise quantity details permanently?",async()=>{
@@ -3559,10 +3605,7 @@ function renderTransactions(){
 
 ["txDate","txSearch","txType","txPo"]
   .forEach(id=>{
-    $(id).addEventListener(
-      "input",
-      renderTransactions
-    );
+    $(id).addEventListener("input",()=>{reportHistoryPage=1;renderTransactions();});
   });
 
 $("txClear").onclick=()=>{
