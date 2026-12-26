@@ -2934,6 +2934,7 @@ function renderAllOrders(){
       <td>${total.toLocaleString()}</td><td>${p.items.length}</td>
       <td>${auditSummary(p.createdByName,p.createdAt,p.auditHistory)}<div class="action-group">
         <button class="btn" data-use-order="${esc(p.id)}" type="button">Received & Delivered</button>
+        <button class="btn view-report" data-report-order="${esc(p.id)}" data-report-type="View" type="button">View report</button>
         <button class="btn success" data-report-order="${esc(p.id)}" data-report-type="Received" type="button">Receive report</button>
         <button class="btn purple" data-report-order="${esc(p.id)}" data-report-type="Delivered" type="button">Delivered Report</button>
         ${canEdit()?'<button class="btn light" data-edit-po="'+esc(p.id)+'" type="button">Edit</button>':''}
@@ -2969,6 +2970,7 @@ function openOrderCalculatedReport(id,shouldPrint){
   const p=store.pos.find(order=>order.id===id);
   if(!p)return;
   selectedHistory=p.id;
+  activePdfReportType="View";
   $("hDate").value="";
   $("hBuyer").value=p.buyer;
   $("hStyle").value=p.style;
@@ -2983,7 +2985,7 @@ function openOrderCalculatedReport(id,shouldPrint){
   }
 }
 let activePdfReportType="Received";
-async function downloadOrderCalculatedReport(id,reportType="Received"){
+async function downloadOrderCalculatedReport(id,reportType="View"){
   const p=store.pos.find(order=>order.id===id);
   if(!p)return;
   const originalMoves=store.moves;
@@ -2992,9 +2994,12 @@ async function downloadOrderCalculatedReport(id,reportType="Received"){
     $("hDate").value="";
     selectedHistory=p.id;
     activePdfReportType=reportType;
-    store.moves=reportType==="Delivered"
-      ?originalMoves.filter(move=>move.poId===p.id)
-      :originalMoves.filter(move=>move.poId===p.id&&move.type==="Received");
+    // View report includes every movement; Receive and Delivered use their
+    // corresponding worksheet-specific transaction selection.
+    store.moves=originalMoves.filter(move=>
+      move.poId===p.id &&
+      (reportType==="Received" ? move.type==="Received" : true)
+    );
     renderHistory();
     await downloadCalculatedReportPdf(p);
   }finally{
@@ -4328,6 +4333,7 @@ function printCalculatedReport(){
     alert("Select a Order Entry first.");
     return;
   }
+  activePdfReportType="View";
   preparePdfItemMovementLayout();
   window.print();
 }
@@ -4413,7 +4419,8 @@ async function downloadCalculatedReportPdf(order){
     report.style.width="1080px";
     report.style.maxWidth="1080px";
     report.style.boxSizing="border-box";
-    const filename=[order.style,order.colour,order.po,...(activePdfReportType==="Delivered"?["Delivered_Report"]:["Receive_Report"])].map(pdfFilePart).join("_")+".pdf";
+    const reportSuffix=activePdfReportType==="Delivered"?"Delivered_Report":activePdfReportType==="Received"?"Receive_Report":"View_Report";
+    const filename=[order.style,order.colour,order.po,reportSuffix].map(pdfFilePart).join("_")+".pdf";
     await window.html2pdf().set({
       margin:[5.08,5.08,5.08,5.08],
       filename,
@@ -4454,7 +4461,7 @@ async function downloadCalculatedReportPdf(order){
 }
 
 $("printReport").onclick=printCalculatedReport;
-$("downloadPdf").onclick=()=>downloadCalculatedReportPdf(store.pos.find(order=>order.id===selectedHistory));
+$("downloadPdf").onclick=()=>downloadOrderCalculatedReport(selectedHistory,"View");
 /* ============================================
    REFRESH
 ============================================ */
