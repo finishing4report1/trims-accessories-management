@@ -4261,7 +4261,7 @@ async function downloadCalculatedReportPdf(order){
       #pdfPrintReport .audit-history-section,#pdfPrintReport .audit-summary{display:none!important}
       #pdfPrintReport p.muted{display:none!important}
     `;
-Style);
+    report.prepend(pdfStyle);
     report.style.width="1080px";
     report.style.maxWidth="1080px";
     report.style.boxSizing="border-box";
