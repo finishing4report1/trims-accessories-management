@@ -716,6 +716,105 @@ GET PURCHASE ORDERS
 ==================================================
 */
 
+async function getPurchaseOrderSummaries(req,res) {
+  await authenticate(req,["admin","reporter","viewer"]);
+  const db=dbClient(req);
+  const [orders,allItems]=await Promise.all([
+    listAllRows(db,TABLES.orders),
+    listAllRows(db,TABLES.items)
+  ]);
+  const userNames=await resolveUserNameMap(req,orders.map(order=>order.createdBy));
+  const itemsByOrder=new Map();
+  for(const item of allItems){
+    if(item.isActive===false)continue;
+    if(!itemsByOrder.has(item.poId))itemsByOrder.set(item.poId,[]);
+    itemsByOrder.get(item.poId).push(item);
+  }
+  return respond(res,200,{
+    success:true,
+    count:orders.length,
+    purchaseOrders:orders.map(order=>({
+      id:order.$id,
+      createdAt:order.$createdAt||order.updatedAt||"",
+      date:order.orderDate?.slice(0,10)||"",
+      buyer:order.buyer,
+      style:order.style,
+      colour:order.colour,
+      po:order.po,
+      total:Number(order.orderTotal)||0,
+      createdBy:order.createdBy||"",
+      createdByName:userNames.get(String(order.createdBy||"").trim())||"",
+      items:(itemsByOrder.get(order.$id)||[]).map(item=>({
+        id:item.$id,
+        name:item.itemName,
+        mode:item.itemMode
+      }))
+    }))
+  });
+}
+
+async function getPurchaseOrderDetails(req,res,orderId) {
+  await authenticate(req,["admin","reporter","viewer"]);
+  const db=dbClient(req);
+  const order=await db.getRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId});
+  const [sizes,items,history]=await Promise.all([
+    listAllRows(db,TABLES.sizes,[Query.equal("poId",orderId)]),
+    listAllRows(db,TABLES.items,[Query.equal("poId",orderId)]),
+    listAllRows(db,TABLES.history,[Query.equal("recordId",orderId),Query.equal("tableName","purchase_orders")])
+  ]);
+  const userNames=await resolveUserNameMap(req,[order.createdBy,...history.map(row=>row.editorId)]);
+  const auditHistory=history.map(entry=>{
+    let snapshot={};try{snapshot=JSON.parse(entry.beforeJson||"{}");}catch{}
+    return {
+      id:entry.$id,editorId:entry.editorId,
+      editorName:snapshot.actorName||userNames.get(entry.editorId)||"",
+      action:snapshot.action||"edited",
+      editedAt:entry.editedAt||entry.$createdAt||"",
+      changes:{before:snapshot.before??null,after:snapshot.after??null}
+    };
+  }).sort((a,b)=>String(b.editedAt).localeCompare(String(a.editedAt)));
+  sizes.sort((a,b)=>a.sizePosition-b.sizePosition);
+  return respond(res,200,{
+    success:true,
+    purchaseOrder:{
+      id:order.$id,createdAt:order.$createdAt||order.updatedAt||"",
+      date:order.orderDate?.slice(0,10)||"",buyer:order.buyer,style:order.style,
+      colour:order.colour,po:order.po,total:Number(order.orderTotal)||0,
+      inciemData:(()=>{try{return order.inciemData?JSON.parse(order.inciemData):null;}catch{return null;}})(),
+      createdBy:order.createdBy||"",
+      createdByName:auditHistory.find(x=>x.action==="created")?.editorName||userNames.get(String(order.createdBy||"").trim())||"",
+      auditHistory,
+      sizes:sizes.map(row=>({id:row.$id,size:row.sizeLabel,quantity:row.sizeOrder,position:row.sizePosition})),
+      items:items.filter(item=>item.isActive!==false).map(item=>({id:item.$id,name:item.itemName,mode:item.itemMode}))
+    }
+  });
+}
+
+async function getPurchaseOrderAuditBatch(req,res,orderIds) {
+  await authenticate(req,["admin","reporter","viewer"]);
+  const db=dbClient(req);
+  const history=await listRowsByValues(db,TABLES.history,"recordId",orderIds,50,[Query.equal("tableName","purchase_orders")]);
+  const userNames=await resolveUserNameMap(req,history.map(row=>row.editorId));
+  const grouped=new Map();
+  for(const entry of history){
+    if(!grouped.has(entry.recordId))grouped.set(entry.recordId,[]);
+    let snapshot={};try{snapshot=JSON.parse(entry.beforeJson||"{}");}catch{}
+    grouped.get(entry.recordId).push({
+      id:entry.$id,editorId:entry.editorId,
+      editorName:snapshot.actorName||userNames.get(entry.editorId)||"",
+      action:snapshot.action||"edited",
+      editedAt:entry.editedAt||entry.$createdAt||"",
+      changes:{before:snapshot.before??null,after:snapshot.after??null}
+    });
+  }
+  return respond(res,200,{
+    success:true,
+    purchaseOrders:orderIds.map(id=>({
+      id,auditHistory:(grouped.get(id)||[]).sort((a,b)=>String(b.editedAt).localeCompare(String(a.editedAt)))
+    }))
+  });
+}
+
 async function getPurchaseOrders(req, res) {
 
   await authenticate(req, ["admin", "reporter", "viewer"]);
@@ -1884,6 +1983,11 @@ export default async ({
     ==========================================
     */
 
+    if (method === "GET" && path === "/purchase-orders/summary") return await getPurchaseOrderSummaries(req,res);
+    const purchaseOrderAuditBatchMatch=path.match(/^\/purchase-orders\/audit-batch\/([^/]+)$/);
+    if(method==="GET"&&purchaseOrderAuditBatchMatch)return await getPurchaseOrderAuditBatch(req,res,decodeURIComponent(purchaseOrderAuditBatchMatch[1]).split(",").filter(Boolean));
+    const purchaseOrderDetailMatch=path.match(/^\/purchase-orders\/([^/]+)$/);
+    if(method==="GET"&&purchaseOrderDetailMatch)return await getPurchaseOrderDetails(req,res,decodeURIComponent(purchaseOrderDetailMatch[1]));
     if (
       method === "GET" &&
       path === "/purchase-orders"
