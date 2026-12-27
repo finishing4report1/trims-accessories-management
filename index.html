@@ -1871,6 +1871,15 @@ function showLoginScreen(){
   currentUser=null;
   currentRole=null;
   cloudReady=false;
+  // Clear user-scoped in-memory data so a later session cannot inherit it.
+  store.pos=[];
+  store.moves=[];
+  movementsReady=false;
+  movementsLoading=false;
+  movementsLoadPromise=null;
+  activePo=null;
+  selectedHistory=null;
+  refreshAll();
 
   $("shell").style.display="none";
   $("auth").style.display="grid";
