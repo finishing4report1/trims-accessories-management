@@ -3014,7 +3014,7 @@ function renderAllOrders(){
   document.querySelectorAll("[data-use-order]").forEach(btn=>btn.onclick=()=>useOrderInMovement(btn.dataset.useOrder));
   document.querySelectorAll("[data-print-receive-report]").forEach(button=>{
     button.onclick=async()=>{
-      await loadCloudMovements();
+      if(!await loadCloudMovements())return;
       selectedHistory=button.dataset.printReceiveReport;
       $("hDate").value="";
       renderHistory();
@@ -3023,7 +3023,7 @@ function renderAllOrders(){
   });
   document.querySelectorAll("[data-print-delivered-report]").forEach(button=>{
     button.onclick=async()=>{
-      await loadCloudMovements();
+      if(!await loadCloudMovements())return;
       selectedHistory=button.dataset.printDeliveredReport;
       $("hDate").value="";
       renderHistory();
@@ -3043,7 +3043,7 @@ function renderAllOrders(){
 }
 
 async function openOrderCalculatedReport(id,shouldPrint){
-  await loadCloudMovements();
+  if(!await loadCloudMovements())return;
   const p=store.pos.find(order=>order.id===id);
   if(!p)return;
   selectedHistory=p.id;
