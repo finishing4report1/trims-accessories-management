@@ -3179,7 +3179,8 @@ async function openOrderCalculatedReport(id,shouldPrint){
   }
 }
 let activePdfReportType="Received";
-function useOrderInMovement(id){
+async function useOrderInMovement(id){
+  if(!await loadCloudPurchaseOrderDetails(id))return;
   const p=store.pos.find(order=>order.id===id);
   if(!p)return;
   $("mBuyer").value=p.buyer;refreshMovement();
@@ -3308,6 +3309,12 @@ function refreshMovement(){
       }
 
       refreshMovement();
+      if(id==="mPo"&&activePo&&!activePo.detailsLoaded){
+        const selectedId=activePo.id;
+        loadCloudPurchaseOrderDetails(selectedId).then(ok=>{
+          if(ok&&activePo?.id===selectedId)refreshMovement();
+        });
+      }
     };
   });
 
@@ -3562,6 +3569,7 @@ function mapCloudMovement(m){
 async function loadCloudMovementsForPo(poId){
   const session=movementDataSession;
   if(!poId)return false;
+  if(!await loadCloudPurchaseOrderDetails(poId))return false;
   if(movementsReady)return true;
   if(movementsLoading && movementsLoadPromise)return await movementsLoadPromise;
   if(hasFreshMovementPoCache(poId))return true;
@@ -3745,10 +3753,11 @@ $("cancelMovementEdit").onclick=()=>{
    REPORT HISTORY
 ============================================ */
 
-function startEditMovement(movementId){
+async function startEditMovement(movementId){
   if(!canEdit())return;
   const m=store.moves.find(x=>x.id===movementId);
   if(!m)return;
+  if(!await loadCloudPurchaseOrderDetails(m.poId))return;
   const po=store.pos.find(x=>x.id===m.poId);
   if(!po){alert("The linked Order Entry could not be found.");return;}
   const item=po.items.find(x=>x.id===m.itemId)||po.items.find(x=>x.name===m.item);
