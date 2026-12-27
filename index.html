@@ -2734,6 +2734,7 @@ function updatePoLock(showDuplicateMessage=false){
 ============================================ */
 
 async function loadCloudPurchaseOrders(){
+  const session=movementDataSession;
   // A PO refresh may change sizes/items used by movement reports; invalidate all movement caches.
   movementPoCache.clear();
   movementsReady=false;
@@ -2746,6 +2747,7 @@ async function loadCloudPurchaseOrders(){
       "GET",
       "/purchase-orders"
     );
+    if(session!==movementDataSession)return false;
 
     if(!Array.isArray(result.purchaseOrders)){
       throw new Error(
@@ -2787,6 +2789,7 @@ async function loadCloudPurchaseOrders(){
     return true;
 
   }catch(err){
+    if(session!==movementDataSession)return false;
     cloudReady=false;
     updatePoLock();
 
