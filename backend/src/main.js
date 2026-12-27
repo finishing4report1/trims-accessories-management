@@ -1346,8 +1346,9 @@ async function getMovements(req, res, purchaseOrderId = null, movementIdsFilter 
     listRowsByValues(db,TABLES.history,"recordId",movementIds,50,[Query.equal("tableName","item_movements")])
   ]);
   const detailMovementIds=new Set(details.map(row=>row.movementId));
+  const sizeModeItemIds=new Set(items.filter(item=>item.itemMode==="size").map(item=>item.$id));
   const legacySizePoIds=[...new Set(movements
-    .filter(m=>!detailMovementIds.has(m.$id)&&itemIds.includes(m.itemId))
+    .filter(m=>!detailMovementIds.has(m.$id)&&sizeModeItemIds.has(m.itemId))
     .map(m=>m.poId)
     .filter(Boolean))];
   // Size rows are only needed as a fallback for legacy transactions without
