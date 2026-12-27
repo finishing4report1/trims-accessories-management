@@ -2748,6 +2748,7 @@ async function loadCloudPurchaseOrderDetails(id){
     try{
       const result=await callBackend("GET","/purchase-orders/"+encodeURIComponent(id));
       if(session!==movementDataSession)return false;
+      if(store.pos.find(p=>p.id===id)!==po)return false;
       const detail=result.purchaseOrder;
       if(!detail)throw new Error("The selected Order Entry was not returned.");
       Object.assign(po,{
