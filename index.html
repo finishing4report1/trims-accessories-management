@@ -2288,11 +2288,21 @@ let movementsSummaryReady=false;
 let movementsSummaryLoading=false;
 let movementsSummaryPromise=null;
 let transactionDetailsPromise=null;
-let movementPoCache=new Set();
+let movementPoCache=new Map();
 
 /* ============================================
    NAVIGATION
 ============================================ */
+
+function hasFreshMovementPoCache(poId){
+  const loadedAt=movementPoCache.get(poId);
+  if(!loadedAt)return false;
+  if(Date.now()-loadedAt>30000){
+    movementPoCache.delete(poId);
+    return false;
+  }
+  return true;
+}
 
 function page(name){
   document.querySelectorAll(".tab")
@@ -2348,7 +2358,7 @@ function page(name){
     // The transaction editor needs full quantity history for the selected PO.
     loadCloudMovements();
   }
-  if(["history","calc"].includes(name) && !movementsSummaryReady && !movementsSummaryLoading && !(name==="calc" && selectedHistory && movementPoCache.has(selectedHistory))){
+  if(["history","calc"].includes(name) && !movementsSummaryReady && !movementsSummaryLoading && !(name==="calc" && selectedHistory && hasFreshMovementPoCache(selectedHistory))){
     // History/search first loads lightweight movement headers; quantity details are paged in.
     loadCloudMovementSummaries();
   }
@@ -3464,13 +3474,13 @@ async function loadCloudMovementsForPo(poId){
   if(!poId)return false;
   if(movementsReady)return true;
   if(movementsLoading && movementsLoadPromise)return await movementsLoadPromise;
-  if(movementPoCache.has(poId))return true;
+  if(hasFreshMovementPoCache(poId))return true;
   try{
     const result=await callBackend("GET","/movements/po/"+encodeURIComponent(poId));
     if(!Array.isArray(result.movements))throw new Error("Invalid purchase-order movement response.");
     const selected=result.movements.map(mapCloudMovement);
     store.moves=store.moves.filter(m=>m.poId!==poId).concat(selected);
-    movementPoCache.add(poId);
+    movementPoCache.set(poId,Date.now());
     searchHistory();
     renderMovementSummary();
     return true;
