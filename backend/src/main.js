@@ -528,21 +528,26 @@ function validatePurchaseOrder(data) {
 
     const mode =
       item.mode ?? item.itemMode;
+    const multiplier = item.multiplier == null || item.multiplier === "" ? 1 : Number(item.multiplier);
 
     if (
       !name ||
       name.length > 200 ||
-      !["size", "flat"].includes(mode)
+      !["size", "flat"].includes(mode) ||
+      !Number.isSafeInteger(multiplier) ||
+      multiplier < 1 ||
+      multiplier > 100
     ) {
       throw httpError(
         400,
-        "Invalid item name or reporting mode."
+        "Invalid item name, reporting mode or multiplier (use a whole number from 1 to 100)."
       );
     }
 
     return {
       name,
-      mode
+      mode,
+      multiplier
     };
   });
 
@@ -655,6 +660,7 @@ async function createItemRows(
         poId: orderId,
         itemName: item.name,
         itemMode: item.mode,
+        multiplier: item.multiplier ?? 1,
         isActive: true
       }
     });
@@ -747,7 +753,8 @@ async function getPurchaseOrderSummaries(req,res) {
       items:(itemsByOrder.get(order.$id)||[]).map(item=>({
         id:item.$id,
         name:item.itemName,
-        mode:item.itemMode
+        mode:item.itemMode,
+        multiplier:Number(item.multiplier)||1
       }))
     }))
   });
@@ -757,8 +764,9 @@ async function getPurchaseOrderDetails(req,res,orderId) {
   await authenticate(req,["admin","reporter","viewer"]);
   const db=dbClient(req);
   const order=await db.getRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId});
-  const [sizes,history]=await Promise.all([
+  const [sizes,items,history]=await Promise.all([
     listAllRows(db,TABLES.sizes,[Query.equal("poId",orderId)]),
+    listAllRows(db,TABLES.items,[Query.equal("poId",orderId)]),
     listAllRows(db,TABLES.history,[Query.equal("recordId",orderId),Query.equal("tableName","purchase_orders")])
   ]);
   const userNames=await resolveUserNameMap(req,[order.createdBy,...history.map(row=>row.editorId)]);
@@ -784,6 +792,7 @@ async function getPurchaseOrderDetails(req,res,orderId) {
       createdByName:auditHistory.find(x=>x.action==="created")?.editorName||userNames.get(String(order.createdBy||"").trim())||"",
       auditHistory,
       sizes:sizes.map(row=>({id:row.$id,size:row.sizeLabel,quantity:row.sizeOrder,position:row.sizePosition})),
+      items:items.filter(row=>row.isActive!==false).map(row=>({id:row.$id,name:row.itemName,mode:row.itemMode,multiplier:Number(row.multiplier)||1})),
     }
   });
 }
@@ -1156,7 +1165,7 @@ async function updatePurchaseOrder(req,res,orderId,errorLog) {
   if(await checkDuplicate(db,data,orderId)) throw httpError(409,"Another Purchase Order already uses this Buyer + Style + Colour + PO.");
   const related=await getOrderRows(db,orderId);
   const movements=await listAllRows(db,TABLES.movements,[Query.equal("poId",orderId)]);
-  const before={order:{buyer:existing.buyer,style:existing.style,colour:existing.colour,po:existing.po,orderDate:existing.orderDate,orderTotal:existing.orderTotal},sizes:related.sizes.map(x=>({size:x.sizeLabel,quantity:x.sizeOrder,position:x.sizePosition})),items:related.items.filter(x=>x.isActive!==false).map(x=>({name:x.itemName,mode:x.itemMode})),inciemData:existing.inciemData||null};
+  const before={order:{buyer:existing.buyer,style:existing.style,colour:existing.colour,po:existing.po,orderDate:existing.orderDate,orderTotal:existing.orderTotal},sizes:related.sizes.map(x=>({size:x.sizeLabel,quantity:x.sizeOrder,position:x.sizePosition})),items:related.items.filter(x=>x.isActive!==false).map(x=>({name:x.itemName,mode:x.itemMode,multiplier:Number(x.multiplier)||1})),inciemData:existing.inciemData||null};
   const created=[];
   try {
     // Reconcile size rows in place. Reusing matching rows avoids unique-index
@@ -1218,13 +1227,17 @@ async function updatePurchaseOrder(req,res,orderId,errorLog) {
     for(let itemIndex=0;itemIndex<requestedItems.length;itemIndex++){
       const item=requestedItems[itemIndex];
       if(!matchedIndexes.has(itemIndex)){
-        const row=await db.createRow({databaseId:DATABASE,tableId:TABLES.items,rowId:ID.unique(),data:{poId:orderId,itemName:item.name,itemMode:item.mode,isActive:true}});
+        const row=await db.createRow({databaseId:DATABASE,tableId:TABLES.items,rowId:ID.unique(),data:{poId:orderId,itemName:item.name,itemMode:item.mode,multiplier:item.multiplier??1,isActive:true}});
         created.push({tableId:TABLES.items,rowId:row.$id});
       }
     }
     // Keep legacy rows visible as current only if they match the submitted structure.
-    for(const {row} of reusable){
-      if(row.isActive===false) await db.updateRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id,data:{isActive:true}});
+    for(const {row,index} of reusable){
+      const requested=requestedItems[index];
+      await db.updateRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id,data:{
+        isActive:true,
+        multiplier:requested?.multiplier??1
+      }});
     }
     await db.updateRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId,data:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total,inciemData:data.inciemData?JSON.stringify(data.inciemData):"",updatedAt:new Date().toISOString()}});
     await saveEditHistory(db,"purchase_orders",orderId,user,before,{order:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total},sizes:data.sizes,items:requestedItems,inciemData:data.inciemData});
@@ -1292,6 +1305,11 @@ async function addItemToPurchaseOrder(req, res, orderId) {
 
   const itemName = clean(data.itemName);
   const itemMode = clean(data.itemMode);
+  const multiplier = data.multiplier == null || data.multiplier === "" ? 1 : Number(data.multiplier);
+
+  if (!Number.isSafeInteger(multiplier) || multiplier < 1 || multiplier > 100) {
+    throw httpError(400,"Multiplier must be a whole number from 1 to 100.");
+  }
 
   if (!itemName || itemName.length > 200) {
     throw httpError(
@@ -1361,6 +1379,7 @@ async function addItemToPurchaseOrder(req, res, orderId) {
         poId: orderId,
         itemName,
         itemMode,
+        multiplier,
         isActive: true
       }
     });
@@ -1384,7 +1403,8 @@ async function addItemToPurchaseOrder(req, res, orderId) {
     item: {
       id: savedItem.$id,
       name: savedItem.itemName,
-      mode: savedItem.itemMode
+      mode: savedItem.itemMode,
+      multiplier: Number(savedItem.multiplier)||1
     },
     addedBy: user.id
   });
