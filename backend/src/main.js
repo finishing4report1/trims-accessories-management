@@ -1299,15 +1299,41 @@ RECEIVED / DELIVERED CLOUD TRANSACTIONS
 ==================================================
 */
 
-async function getMovements(req, res, purchaseOrderId = null) {
+async function getMovementSummaries(req,res) {
+  await authenticate(req, ["admin","reporter","viewer"]);
+  const db=dbClient(req);
+  const movements=await listAllRows(db,TABLES.movements);
+  const userNames=await resolveUserNameMap(req,movements.map(m=>m.createdBy));
+  return respond(res,200,{
+    success:true,
+    movements:movements.map(m=>({
+      id:m.$id,
+      createdAt:m.$createdAt||"",
+      createdBy:m.createdBy||"",
+      createdByName:userNames.get(String(m.createdBy||"").trim())||"",
+      updatedBy:m.updatedBy||"",
+      updatedAt:m.updatedAt||"",
+      poId:m.poId,
+      itemId:m.itemId,
+      item:m.itemNameSnapshot||"Unknown item",
+      date:m.reportDate?.slice(0,10)||"",
+      type:m.movementType,
+      totalQty:m.totalQty
+    }))
+  });
+}
+
+async function getMovements(req, res, purchaseOrderId = null, movementIdsFilter = null) {
   await authenticate(req, ["admin", "reporter", "viewer"]);
   const db = dbClient(req);
   // All Orders report requests are scoped to one PO to avoid reading unrelated transactions.
-  const movements = await listAllRows(
-    db,
-    TABLES.movements,
-    purchaseOrderId ? [Query.equal("poId", purchaseOrderId)] : []
-  );
+  const movements = movementIdsFilter
+    ? await listRowsByValues(db,TABLES.movements,"$id",movementIdsFilter)
+    : await listAllRows(
+        db,
+        TABLES.movements,
+        purchaseOrderId ? [Query.equal("poId", purchaseOrderId)] : []
+      );
   const movementIds = movements.map(m => m.$id);
   const orderIds = [...new Set(movements.map(m => m.poId).filter(Boolean))];
   const itemIds = [...new Set(movements.map(m => m.itemId).filter(Boolean))];
@@ -1834,6 +1860,9 @@ export default async ({
     if (method === "POST" && recoveryRejectMatch) return await rejectPasswordRecovery(req,res,recoveryRejectMatch[1]);
 
     if (method === "GET" && path === "/movements") return await getMovements(req,res);
+    if (method === "GET" && path === "/movements/summary") return await getMovementSummaries(req,res);
+    const movementBatchMatch = path.match(/^\\/movements\\/batch\\/([^/]+)$/);
+    if (method === "GET" && movementBatchMatch) return await getMovements(req,res,null,decodeURIComponent(movementBatchMatch[1]).split(",").filter(Boolean));
     const movementsForPoMatch = path.match(/^\/movements\/po\/([^/]+)$/);
     if (method === "GET" && movementsForPoMatch) return await getMovements(req,res,decodeURIComponent(movementsForPoMatch[1]));
     if (method === "POST" && path === "/movements") return await createMovement(req,res);
