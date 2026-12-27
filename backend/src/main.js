@@ -1213,7 +1213,10 @@ async function updatePurchaseOrder(req,res,orderId,errorLog) {
     const reusable=[];
     const matchedIndexes=new Set();
     for(const row of oldActive){
-      const match=data.items.findIndex((i,index)=>!matchedIndexes.has(index)&&normalize(i.name)===normalize(row.itemName)&&i.mode===row.itemMode);
+      const match=data.items.findIndex((i,index)=>!matchedIndexes.has(index)&&(
+        (i.id && i.id===row.$id) ||
+        (!i.id && normalize(i.name)===normalize(row.itemName) && i.mode===row.itemMode)
+      ));
       if(match>=0){
         reusable.push({row,index:match});
         matchedIndexes.add(match);
@@ -1237,6 +1240,7 @@ async function updatePurchaseOrder(req,res,orderId,errorLog) {
       const requested=requestedItems[index];
       await db.updateRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id,data:{
         isActive:true,
+        itemName:requested?.name??row.itemName,
         multiplier:requested?.multiplier??1
       }});
     }
@@ -1463,10 +1467,9 @@ async function getMovements(req, res, purchaseOrderId = null, movementIdsFilter 
   const detailMovementIds=new Set(details.map(row=>row.movementId));
   // Item rows are only a fallback for legacy movements without saved detail
   // snapshots or without an item-name snapshot.
-  const neededItemIds=[...new Set(movements
-    .filter(m=>!m.itemNameSnapshot||!detailMovementIds.has(m.$id))
-    .map(m=>m.itemId)
-    .filter(Boolean))];
+  // Always resolve current item metadata so renamed items appear consistently
+  // in historical movement views without modifying immutable transaction rows.
+  const neededItemIds=[...new Set(movements.map(m=>m.itemId).filter(Boolean))];
   const items=await listRowsByValues(db,TABLES.items,"$id",neededItemIds);
   const sizeModeItemIds=new Set(items.filter(item=>item.itemMode==="size").map(item=>item.$id));
   const legacySizePoIds=[...new Set(movements
@@ -1517,7 +1520,7 @@ async function getMovements(req, res, purchaseOrderId = null, movementIdsFilter 
       : labels.map(()=> "");
     return {
       id: m.$id, createdAt: m.$createdAt || "", createdBy:m.createdBy||"", createdByName:userNames.get(String(m.createdBy||"").trim())||(movementHistory.get(m.$id)||[]).find(x=>x.action==="created")?.editorName||"", updatedBy:m.updatedBy||"", updatedAt:m.updatedAt||"", deliveredTo, challanNumber, auditHistory:audit, poId: m.poId, itemId: m.itemId,
-      item: m.itemNameSnapshot || item?.itemName || "Unknown item",
+      item: item?.itemName || m.itemNameSnapshot || "Unknown item",
       date: m.reportDate?.slice(0,10) || "",
       type: m.movementType,
       totalQty: m.totalQty,
