@@ -1883,6 +1883,8 @@ function showLoginScreen(){
   movementsSummaryPromise=null;
   transactionDetailsPromise=null;
   movementPoCache.clear();
+  poDetailPromises.clear();
+  poAuditLoadingIds.clear();
   activePo=null;
   selectedHistory=null;
   refreshAll();
@@ -2291,6 +2293,8 @@ let movementsSummaryPromise=null;
 let transactionDetailsPromise=null;
 let movementPoCache=new Map();
 let movementDataSession=0;
+let poDetailPromises=new Map();
+let poAuditLoadingIds=new Set();
 
 /* ============================================
    NAVIGATION
@@ -2737,6 +2741,8 @@ async function loadCloudPurchaseOrders(){
   const session=movementDataSession;
   // A PO refresh may change sizes/items used by movement reports; invalidate all movement caches.
   movementPoCache.clear();
+  poDetailPromises.clear();
+  poAuditLoadingIds.clear();
   movementsReady=false;
   movementsSummaryReady=false;
   cloudReady=false;
@@ -2745,7 +2751,7 @@ async function loadCloudPurchaseOrders(){
   try{
     const result=await callBackend(
       "GET",
-      "/purchase-orders"
+      "/purchase-orders/summary"
     );
     if(session!==movementDataSession)return false;
 
@@ -2760,18 +2766,19 @@ async function loadCloudPurchaseOrders(){
       createdAt:p.createdAt||"",
       createdBy:p.createdBy||"",
       createdByName:p.createdByName||"",
-      auditHistory:Array.isArray(p.auditHistory)?p.auditHistory:[],
+      auditHistory:[],
+      auditLoaded:false,
+      detailsLoaded:false,
       date:p.date,
       buyer:p.buyer,
       style:p.style,
       colour:p.colour,
       po:p.po,
-
-      sizes:p.sizes.map(s=>s.size),
-      qty:p.sizes.map(s=>s.quantity),
-      inciemData:p.inciemData||null,
-
-      items:p.items.map(i=>({
+      total:Number(p.total)||0,
+      sizes:[],
+      qty:[],
+      inciemData:null,
+      items:(p.items||[]).map(i=>({
         id:i.id,
         name:i.name,
         mode:i.mode
