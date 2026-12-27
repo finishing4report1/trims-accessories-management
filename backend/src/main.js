@@ -545,6 +545,7 @@ function validatePurchaseOrder(data) {
     }
 
     return {
+      id: item.id ? clean(item.id) : "",
       name,
       mode,
       multiplier
@@ -1425,7 +1426,11 @@ async function getMovementSummaries(req,res) {
   await authenticate(req, ["admin","reporter","viewer"]);
   const db=dbClient(req);
   const movements=await listAllRows(db,TABLES.movements);
-  const userNames=await resolveUserNameMap(req,movements.map(m=>m.createdBy));
+  const [userNames,items]=await Promise.all([
+    resolveUserNameMap(req,movements.map(m=>m.createdBy)),
+    listRowsByValues(db,TABLES.items,"$id",[...new Set(movements.map(m=>m.itemId).filter(Boolean))])
+  ]);
+  const itemById=new Map(items.map(item=>[item.$id,item]));
   return respond(res,200,{
     success:true,
     movements:movements.map(m=>({
@@ -1437,7 +1442,8 @@ async function getMovementSummaries(req,res) {
       updatedAt:m.updatedAt||"",
       poId:m.poId,
       itemId:m.itemId,
-      item:m.itemNameSnapshot||"Unknown item",
+      item:itemById.get(m.itemId)?.itemName||m.itemNameSnapshot||"Unknown item",
+      multiplier:Number(itemById.get(m.itemId)?.multiplier)||1,
       date:m.reportDate?.slice(0,10)||"",
       type:m.movementType,
       totalQty:m.totalQty
