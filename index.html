@@ -3727,6 +3727,21 @@ function renderTransactions(){
   const pageCount=Math.max(1,Math.ceil(records.length/REPORT_HISTORY_PAGE_SIZE));
   reportHistoryPage=Math.min(Math.max(1,reportHistoryPage),pageCount);
   const visibleRecords=records.slice((reportHistoryPage-1)*REPORT_HISTORY_PAGE_SIZE,reportHistoryPage*REPORT_HISTORY_PAGE_SIZE);
+  if(visibleRecords.some(({m})=>m.summaryOnly)){
+    $("txRows").innerHTML='<tr><td colspan="12">Loading quantities for this page…</td></tr>';
+    if(!transactionDetailsPromise){
+      const ids=visibleRecords.filter(({m})=>m.summaryOnly).map(({m})=>m.id);
+      transactionDetailsPromise=loadVisibleMovementDetails(ids).then(()=>{
+        transactionDetailsPromise=null;
+        renderTransactions();
+      }).catch(err=>{
+        transactionDetailsPromise=null;
+        $("txRows").innerHTML='<tr><td colspan="12">Could not load this page\'s quantities: '+esc(err.message)+'</td></tr>';
+        showMessage("mMsg","Some transaction quantities could not be loaded: "+err.message,true);
+      });
+    }
+    return;
+  }
   $("txRows").innerHTML=visibleRecords.map(({m,p})=>{
     const item=p.items.find(
       i=>i.name===m.item
@@ -3775,10 +3790,10 @@ function renderTransactions(){
     (reportHistoryPage>1?'<button class="btn light" data-history-page="'+(reportHistoryPage-1)+'" type="button">Previous</button>':'')+
     (reportHistoryPage<pageCount?'<button class="btn light" data-history-page="'+(reportHistoryPage+1)+'" type="button">Next</button>':'');
   pagination.querySelectorAll("[data-history-page]").forEach(button=>button.onclick=()=>{reportHistoryPage=Number(button.dataset.historyPage);renderTransactions();});
-  document.querySelectorAll("[data-edit-move]").forEach(btn=>btn.onclick=()=>startEditMovement(btn.dataset.editMove));
+  document.querySelectorAll("[data-edit-move]").forEach(btn=>btn.onclick=async()=>{if(!await loadCloudMovements())return;startEditMovement(btn.dataset.editMove);});
 
   document.querySelectorAll("[data-delete-move]").forEach(btn=>btn.onclick=()=>showDeleteWarning("Delete this Received/Delivered transaction and its size-wise quantity details permanently?",async()=>{
-    await callBackend("DELETE","/movements/"+encodeURIComponent(btn.dataset.deleteMove));await loadCloudMovements();
+    await callBackend("DELETE","/movements/"+encodeURIComponent(btn.dataset.deleteMove));movementsReady=false;movementsSummaryReady=false;movementPoCache.clear();store.moves=[];await loadCloudMovementSummaries();
   }));
 }
 
