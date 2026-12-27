@@ -1052,6 +1052,8 @@ style="flex:2;min-width:180px">
 <option value="flat">Not Size-wise</option>
 </select>
 
+<input id="itemMultiplier" type="number" min="1" max="100" step="1" value="1" inputmode="numeric" aria-label="Item multiplier" placeholder="Multiplier" style="flex:0.7;min-width:105px">
+
 <button class="btn light" id="addItem" type="button">
 + Add Item
 </button>
@@ -1064,6 +1066,7 @@ style="flex:2;min-width:180px">
 <tr>
 <th>Item Name</th>
 <th>Mode</th>
+<th>Multiplier</th>
 <th>Action</th>
 </tr>
 </thead>
@@ -1822,7 +1825,7 @@ function beginEditPo(id){
     inciemRows=(p.inciemData.items||[]).map(x=>({name:x.name,quantities:[...(x.quantities||[])]}));
     renderInseamTable();
   }else{resetInseam();}
-  items=p.items.map(i=>({name:i.name,mode:i.mode}));renderItems();totalPo();updatePoLock();
+  items=p.items.map(i=>({name:i.name,mode:i.mode,multiplier:Number(i.multiplier)||1}));renderItems();totalPo();updatePoLock();
   $("savePo").textContent="Update Order Entry";
   page("po");window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -2525,6 +2528,7 @@ function renderItems(){
             ?"Size-wise"
             :"Not Size-wise"}
         </td>
+        <td>${Number(item.multiplier)||1}</td>
         <td>
           <button class="btn danger"
             data-remove="${index}"
@@ -2556,6 +2560,12 @@ $("addItem").onclick=()=>{
 
   const name=$("itemName").value.trim();
   const mode=$("itemMode").value;
+  const multiplier=Number($("itemMultiplier").value||1);
+
+  if(!Number.isSafeInteger(multiplier)||multiplier<1||multiplier>100){
+    showMessage("poMsg","Multiplier must be a whole number from 1 to 100.",true);
+    return;
+  }
 
   if(!name){
     showMessage(
@@ -2575,8 +2585,9 @@ $("addItem").onclick=()=>{
     return;
   }
 
-  items.push({name,mode});
+  items.push({name,mode,multiplier});
   $("itemName").value="";
+  $("itemMultiplier").value="1";
   renderItems();
 };
 
@@ -2767,7 +2778,7 @@ async function loadCloudPurchaseOrderDetails(id){
         sizes:(detail.sizes||[]).map(row=>row.size),
         qty:(detail.sizes||[]).map(row=>row.quantity),
         inciemData:detail.inciemData||null,
-        items:Array.isArray(detail.items)?detail.items.map(item=>({id:item.id,name:item.name,mode:item.mode})):po.items,
+        items:Array.isArray(detail.items)?detail.items.map(item=>({id:item.id,name:item.name,mode:item.mode,multiplier:Number(item.multiplier)||1})):po.items,
         detailsLoaded:true,
         detailsLoadedAt:Date.now()
       });
@@ -3387,9 +3398,10 @@ function renderMovementSummary(){
     const cells=headers.map((size,index)=>{
       const sourceIndex=(activePo.inciemData?.sizes||activePo.sizes)
         .findIndex(value=>String(value)===String(size));
-      const order=incEnabled
+      const baseOrder=incEnabled
         ?(sizewise?Number(group.entry.quantities?.[sourceIndex]??0)||0:orderTotal(group.entry.quantities||[]))
         :(sizewise?Number(activePo.qty[index]??0)||0:orderTotal(activePo.qty||[]));
+      const order=baseOrder*(Number(item.multiplier)||1);
       const received=sumMovement(receivedMoves,group.name==="Quantity"?"":group.name,size);
       const delivered=sumMovement(deliveredMoves,group.name==="Quantity"?"":group.name,size);
       return {order,received,delivered};
@@ -4239,7 +4251,8 @@ function renderHistory(){
     });
     const sizewise=item.mode==="size";
     const headers=sizewise?p.sizes:["Overall"];
-    const order=sizewise?p.qty:[total(p.qty)];
+    const multiplier=Number(item.multiplier)||1;
+    const order=(sizewise?p.qty:[total(p.qty)]).map(quantity=>(Number(quantity)||0)*multiplier);
     const received=headers.map(()=>0);
     const delivered=headers.map(()=>0);
     const receivedMoves=moves.filter(m=>m.type==="Received");
@@ -4281,9 +4294,9 @@ function renderHistory(){
         const order=sizewise
           ?headers.map(size=>{
             const sourceIndex=(p.inciemData.sizes||p.sizes).findIndex(s=>String(s)===String(size));
-            return Number(inc.quantities?.[sourceIndex]??0)||0;
+            return (Number(inc.quantities?.[sourceIndex]??0)||0)*multiplier;
           })
-          :[sumValues(inc.quantities||[])];
+          :[sumValues(inc.quantities||[])*multiplier];
         output+=`<tr class="order-row">
           <td class="pdf-item-name">${esc(item.name)}</td><td class="pdf-item-name">${esc(incName)}</td>
           <td>${esc(formatDate(p.date))}</td><td></td><td><b>Order Quantity</b></td>
