@@ -903,7 +903,8 @@ async function getPurchaseOrders(req, res) {
       items: related.items.filter(i=>i.isActive!==false).map(i => ({
         id: i.$id,
         name: i.itemName,
-        mode: i.itemMode
+        mode: i.itemMode,
+        multiplier: Number(i.multiplier)||1
       }))
 
     });
