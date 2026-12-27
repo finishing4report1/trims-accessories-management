@@ -2868,7 +2868,8 @@ async function loadCloudPurchaseOrders(){
       items:(p.items||[]).map(i=>({
         id:i.id,
         name:i.name,
-        mode:i.mode
+        mode:i.mode,
+        multiplier:Number(i.multiplier)||1
       }))
     }));
 
@@ -2990,7 +2991,8 @@ $("savePo").onclick=async()=>{
 
     items:p.items.map(i=>({
       name:i.name,
-      mode:i.mode
+      mode:i.mode,
+      multiplier:Number(i.multiplier)||1
     }))
   };
 
@@ -3426,7 +3428,7 @@ function renderMovementSummary(){
     :["Order Quantity","Total Delivered","Delivery Balance"];
   const metricValues=cell=>[cell.order,cell[shownKey],balanceValue(cell)];
   const format=value=>(Number(value)||0).toLocaleString();
-  const heading=selectedType+" summary for "+item.name;
+  const heading=selectedType+" summary for "+item.name+" (×"+(Number(item.multiplier)||1)+")";
   const tableHead='<thead><tr><th>'+(incEnabled?"INSEAM":(sizewise?"Quantity":"Item Quantity"))+'</th><th>Summary</th>'+
     headers.map(size=>'<th>'+esc(size)+'</th>').join("")+'<th>Total</th></tr></thead>';
   const metricRows=(name,cells,includeName=true)=>{
@@ -3453,10 +3455,9 @@ function renderMovementSummary(){
 function renderMovementEditor(){
   const item=chosenItem();
 
+  const itemMultiplier=Number(item?.multiplier)||1;
   $("mMode").value=item
-    ?item.mode==="size"
-      ?"Size-wise"
-      :"Not Size-wise"
+    ?(item.mode==="size"?"Size-wise":"Not Size-wise")+" · ×"+itemMultiplier
     :"";
 
   renderMovementSummary();
@@ -4282,7 +4283,7 @@ function renderHistory(){
         ${headers.map(()=>`<col style="width:${inciemSizeColWidth}%">`).join("")}
         <col style="width:2%">
       </colgroup>`;
-      output+=`<h2 class="item-section-title ${itemColorClass}">${esc(item.name)}</h2>
+      output+=`<h2 class="item-section-title ${itemColorClass}">${esc(item.name)} · Multiplier ×${multiplier}</h2>
         <div class="tablewrap item-section-table pdf-item-section ${itemColorClass}">
         <table class="item-movement-table inciem-report-table">${inciemColGroup}<thead><tr>
           <th>Item</th><th>INSEAM</th><th>Date</th><th>Challan Number</th><th>Type</th>
@@ -4298,7 +4299,7 @@ function renderHistory(){
           })
           :[sumValues(inc.quantities||[])*multiplier];
         output+=`<tr class="order-row">
-          <td class="pdf-item-name">${esc(item.name)}</td><td class="pdf-item-name">${esc(incName)}</td>
+          <td class="pdf-item-name">${esc(item.name)} (×${multiplier})</td><td class="pdf-item-name">${esc(incName)}</td>
           <td>${esc(formatDate(p.date))}</td><td></td><td><b>Order Quantity</b></td>
           ${cells(order)}<td><b>${sumValues(order).toLocaleString()}</b></td>
         </tr>`;
@@ -4342,7 +4343,7 @@ function renderHistory(){
         ${headers.map(h=>`<th>${esc(h)}</th>`).join("")}<th>Total</th>
       </tr></thead><tbody>
       <tr class="order-row">
-        <td class="pdf-item-name" rowspan="${rowCount}">${esc(item.name)}</td>
+        <td class="pdf-item-name" rowspan="${rowCount}">${esc(item.name)} (×${multiplier})</td>
         <td>${esc(formatDate(p.date))}</td><td></td><td><b>Order Quantity</b></td>
         ${cells(order)}<td><b>${total(order).toLocaleString()}</b></td>
       </tr>
