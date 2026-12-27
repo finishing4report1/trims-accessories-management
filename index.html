@@ -4182,6 +4182,14 @@ $("resetHistory").onclick=()=>{
 function renderHistory(){
   const p=store.pos.find(x=>x.id===selectedHistory);
   if(!p)return;
+  if(!p.detailsLoaded||Date.now()-(p.detailsLoadedAt||0)>=30000){
+    $("reportBody").innerHTML='<p class="muted">Loading this Order Entry…</p>';
+    const selectedId=p.id;
+    loadCloudPurchaseOrderDetails(selectedId).then(ok=>{
+      if(ok&&selectedHistory===selectedId)renderHistory();
+    });
+    return;
+  }
 
   const total=values=>values.reduce((a,b)=>a+b,0);
   const cells=values=>values.map(v=>`<td>${Number(v).toLocaleString()}</td>`).join("");
