@@ -337,7 +337,7 @@ async function resolveUserNameMap(req,userIds=[]) {
 
 // Fetch only rows related to a set of parent IDs. Chunking keeps Appwrite
 // equal() queries within a predictable size while preserving full pagination.
-async function listRowsByValues(db, tableId, attribute, values, batchSize = 50) {
+async function listRowsByValues(db, tableId, attribute, values, batchSize = 50, extraQueries = []) {
   const ids = [...new Set((values || []).map(value => String(value || "").trim()).filter(Boolean))];
   if (!ids.length) return [];
   const batches = [];
@@ -345,7 +345,7 @@ async function listRowsByValues(db, tableId, attribute, values, batchSize = 50) 
     batches.push(ids.slice(index, index + batchSize));
   }
   const results = await Promise.all(batches.map(batch =>
-    listAllRows(db, tableId, [Query.equal(attribute, batch)])
+    listAllRows(db, tableId, [Query.equal(attribute, batch), ...extraQueries])
   ));
   return results.flat();
 }
@@ -1299,10 +1299,15 @@ RECEIVED / DELIVERED CLOUD TRANSACTIONS
 ==================================================
 */
 
-async function getMovements(req, res) {
+async function getMovements(req, res, purchaseOrderId = null) {
   await authenticate(req, ["admin", "reporter", "viewer"]);
   const db = dbClient(req);
-  const movements = await listAllRows(db, TABLES.movements);
+  // All Orders report requests are scoped to one PO to avoid reading unrelated transactions.
+  const movements = await listAllRows(
+    db,
+    TABLES.movements,
+    purchaseOrderId ? [Query.equal("poId", purchaseOrderId)] : []
+  );
   const movementIds = movements.map(m => m.$id);
   const orderIds = [...new Set(movements.map(m => m.poId).filter(Boolean))];
   const itemIds = [...new Set(movements.map(m => m.itemId).filter(Boolean))];
@@ -1313,7 +1318,7 @@ async function getMovements(req, res) {
     listRowsByValues(db,TABLES.items,"$id",itemIds),
     listRowsByValues(db,TABLES.sizes,"poId",orderIds),
     listRowsByValues(db,TABLES.movementDetails,"movementId",movementIds),
-    listAllRows(db,TABLES.history,[Query.equal("tableName","item_movements")])
+    listRowsByValues(db,TABLES.history,"recordId",movementIds,50,[Query.equal("tableName","item_movements")])
   ]);
   const userNames=await resolveUserNameMap(req,[
     ...movements.map(m=>m.createdBy),
@@ -1829,6 +1834,8 @@ export default async ({
     if (method === "POST" && recoveryRejectMatch) return await rejectPasswordRecovery(req,res,recoveryRejectMatch[1]);
 
     if (method === "GET" && path === "/movements") return await getMovements(req,res);
+    const movementsForPoMatch = path.match(/^\\/movements\\/po\\/([^/]+)$/);
+    if (method === "GET" && movementsForPoMatch) return await getMovements(req,res,decodeURIComponent(movementsForPoMatch[1]));
     if (method === "POST" && path === "/movements") return await createMovement(req,res);
     const movementMatch = path.match(/^\/movements\/([^/]+)$/);
     if (method === "PUT" && movementMatch) return await updateMovement(req,res,movementMatch[1]);
