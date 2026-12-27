@@ -2740,7 +2740,7 @@ function updatePoLock(showDuplicateMessage=false){
 async function loadCloudPurchaseOrderDetails(id){
   const po=store.pos.find(p=>p.id===id);
   if(!po)return false;
-  if(po.detailsLoaded&&Date.now()-(po.detailsLoadedAt||0)<30000)return true;
+  if(po.detailsLoaded&&Date.now()-(po.detailsLoadedAt||0)<60000)return true;
   po.detailsLoaded=false;
   if(poDetailPromises.has(id))return poDetailPromises.get(id);
   const session=movementDataSession;
@@ -2785,7 +2785,7 @@ async function loadCloudPurchaseOrderDetails(id){
 async function loadCloudPurchaseOrderAudits(ids){
   const pending=[...new Set(ids)].filter(id=>{
     const po=store.pos.find(p=>p.id===id);
-    return po&&(!po.auditLoaded||Date.now()-(po.auditLoadedAt||0)>=30000)&&!poAuditLoadingIds.has(id);
+    return po&&(!po.auditLoaded||Date.now()-(po.auditLoadedAt||0)>=300000)&&!poAuditLoadingIds.has(id);
   });
   if(!pending.length)return true;
   const session=movementDataSession;
@@ -4182,7 +4182,7 @@ $("resetHistory").onclick=()=>{
 function renderHistory(){
   const p=store.pos.find(x=>x.id===selectedHistory);
   if(!p)return;
-  if(!p.detailsLoaded||Date.now()-(p.detailsLoadedAt||0)>=30000){
+  if(!p.detailsLoaded||Date.now()-(p.detailsLoadedAt||0)>=60000){
     $("reportBody").innerHTML='<p class="muted">Loading this Order Entry…</p>';
     const selectedId=p.id;
     loadCloudPurchaseOrderDetails(selectedId).then(ok=>{
