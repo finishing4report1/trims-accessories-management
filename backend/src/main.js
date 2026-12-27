@@ -1433,16 +1433,20 @@ async function getMovements(req, res, purchaseOrderId = null, movementIdsFilter 
       );
   const movementIds = movements.map(m => m.$id);
   const orderIds = [...new Set(movements.map(m => m.poId).filter(Boolean))];
-  const itemIds = [...new Set(movements.map(m => m.itemId).filter(Boolean))];
-  // Movement reports need only the linked POs, items and sizes, not every
-  // unused master row in the database.
-  const [orders,items,details,auditRows] = await Promise.all([
+  // Load only the PO rows, movement snapshots, and matching audit rows first.
+  const [orders,details,auditRows] = await Promise.all([
     listRowsByValues(db,TABLES.orders,"$id",orderIds),
-    listRowsByValues(db,TABLES.items,"$id",itemIds),
     listRowsByValues(db,TABLES.movementDetails,"movementId",movementIds),
     listRowsByValues(db,TABLES.history,"recordId",movementIds,50,[Query.equal("tableName","item_movements")])
   ]);
   const detailMovementIds=new Set(details.map(row=>row.movementId));
+  // Item rows are only a fallback for legacy movements without saved detail
+  // snapshots or without an item-name snapshot.
+  const neededItemIds=[...new Set(movements
+    .filter(m=>!m.itemNameSnapshot||!detailMovementIds.has(m.$id))
+    .map(m=>m.itemId)
+    .filter(Boolean))];
+  const items=await listRowsByValues(db,TABLES.items,"$id",neededItemIds);
   const sizeModeItemIds=new Set(items.filter(item=>item.itemMode==="size").map(item=>item.$id));
   const legacySizePoIds=[...new Set(movements
     .filter(m=>!detailMovementIds.has(m.$id)&&sizeModeItemIds.has(m.itemId))
