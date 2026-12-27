@@ -3063,15 +3063,16 @@ async function openOrderCalculatedReport(id,shouldPrint){
   if(!await loadCloudMovementsForPo(id))return;
   const p=store.pos.find(order=>order.id===id);
   if(!p)return;
-  selectedHistory=p.id;
+  selectedHistory=null;
   activePdfReportType="View";
   $("hDate").value="";
   $("hBuyer").value=p.buyer;
   $("hStyle").value=p.style;
   $("hColour").value=p.colour;
   $("hPo").value=p.po;
-  searchHistory();
   page("calc");
+  selectedHistory=p.id;
+  searchHistory();
   renderHistory();
   if(shouldPrint){
     preparePdfItemMovementLayout();
@@ -3942,15 +3943,19 @@ function searchHistory(){
 
   document.querySelectorAll("[data-open]")
     .forEach(button=>{
-      button.onclick=()=>{
-        selectedHistory=button.dataset.open;
+      button.onclick=async()=>{
+        const id=button.dataset.open;
+        if(!await loadCloudMovementsForPo(id))return;
+        selectedHistory=id;
         renderHistory();
       };
     });
   document.querySelectorAll("[data-print-calculated-report]")
     .forEach(button=>{
-      button.onclick=()=>{
-        selectedHistory=button.dataset.printCalculatedReport;
+      button.onclick=async()=>{
+        const id=button.dataset.printCalculatedReport;
+        if(!await loadCloudMovementsForPo(id))return;
+        selectedHistory=id;
         $("hDate").value="";
         renderHistory();
         printCalculatedReport("View");
