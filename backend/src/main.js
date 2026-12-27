@@ -1861,7 +1861,7 @@ export default async ({
 
     if (method === "GET" && path === "/movements") return await getMovements(req,res);
     if (method === "GET" && path === "/movements/summary") return await getMovementSummaries(req,res);
-    const movementBatchMatch = path.match(/^\\/movements\\/batch\\/([^/]+)$/);
+    const movementBatchMatch = path.match(/^\/movements\/batch\/([^/]+)$/);
     if (method === "GET" && movementBatchMatch) return await getMovements(req,res,null,decodeURIComponent(movementBatchMatch[1]).split(",").filter(Boolean));
     const movementsForPoMatch = path.match(/^\/movements\/po\/([^/]+)$/);
     if (method === "GET" && movementsForPoMatch) return await getMovements(req,res,decodeURIComponent(movementsForPoMatch[1]));
