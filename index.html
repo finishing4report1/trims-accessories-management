@@ -3479,6 +3479,7 @@ async function loadCloudMovementsForPo(poId){
 
 async function loadCloudMovementSummaries(){
   if(movementsReady||movementsSummaryReady)return true;
+  if(movementsLoading&&movementsLoadPromise)return await movementsLoadPromise;
   if(movementsSummaryLoading&&movementsSummaryPromise)return movementsSummaryPromise;
   movementsSummaryLoading=true;
   movementsSummaryPromise=(async()=>{
@@ -3519,7 +3520,9 @@ async function loadVisibleMovementDetails(ids){
   const result=await callBackend("GET","/movements/batch/"+encodeURIComponent(pending.join(",")));
   if(!Array.isArray(result.movements))throw new Error("Invalid transaction detail response.");
   const detailById=new Map(result.movements.map(mapCloudMovement).map(m=>[m.id,m]));
-  store.moves=store.moves.map(m=>detailById.get(m.id)||m);
+  // Drop stale summary rows that disappeared between the summary and detail requests.
+  store.moves=store.moves.filter(m=>!pending.includes(m.id)||detailById.has(m.id))
+    .map(m=>detailById.get(m.id)||m);
   return true;
 }
 
