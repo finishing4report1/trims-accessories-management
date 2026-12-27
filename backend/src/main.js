@@ -337,7 +337,7 @@ async function resolveUserNameMap(req,userIds=[]) {
 
 // Fetch only rows related to a set of parent IDs. Chunking keeps Appwrite
 // equal() queries within a predictable size while preserving full pagination.
-async function listRowsByValues(db, tableId, attribute, values, batchSize = 50) {
+async function listRowsByValues(db, tableId, attribute, values, batchSize = 50, extraQueries = []) {
   const ids = [...new Set((values || []).map(value => String(value || "").trim()).filter(Boolean))];
   if (!ids.length) return [];
   const batches = [];
@@ -345,7 +345,7 @@ async function listRowsByValues(db, tableId, attribute, values, batchSize = 50) 
     batches.push(ids.slice(index, index + batchSize));
   }
   const results = await Promise.all(batches.map(batch =>
-    listAllRows(db, tableId, [Query.equal(attribute, batch)])
+    listAllRows(db, tableId, [Query.equal(attribute, batch), ...extraQueries])
   ));
   return results.flat();
 }
@@ -528,21 +528,26 @@ function validatePurchaseOrder(data) {
 
     const mode =
       item.mode ?? item.itemMode;
+    const multiplier = item.multiplier == null || item.multiplier === "" ? 1 : Number(item.multiplier);
 
     if (
       !name ||
       name.length > 200 ||
-      !["size", "flat"].includes(mode)
+      !["size", "flat"].includes(mode) ||
+      !Number.isSafeInteger(multiplier) ||
+      multiplier < 1 ||
+      multiplier > 100
     ) {
       throw httpError(
         400,
-        "Invalid item name or reporting mode."
+        "Invalid item name, reporting mode or multiplier (use a whole number from 1 to 100)."
       );
     }
 
     return {
       name,
-      mode
+      mode,
+      multiplier
     };
   });
 
@@ -655,6 +660,7 @@ async function createItemRows(
         poId: orderId,
         itemName: item.name,
         itemMode: item.mode,
+        multiplier: item.multiplier ?? 1,
         isActive: true
       }
     });
@@ -715,6 +721,106 @@ async function rollbackCreated(db, createdIds, errorLog) {
 GET PURCHASE ORDERS
 ==================================================
 */
+
+async function getPurchaseOrderSummaries(req,res) {
+  await authenticate(req,["admin","reporter","viewer"]);
+  const db=dbClient(req);
+  const [orders,allItems]=await Promise.all([
+    listAllRows(db,TABLES.orders),
+    listAllRows(db,TABLES.items)
+  ]);
+  const userNames=await resolveUserNameMap(req,orders.map(order=>order.createdBy));
+  const itemsByOrder=new Map();
+  for(const item of allItems){
+    if(item.isActive===false)continue;
+    if(!itemsByOrder.has(item.poId))itemsByOrder.set(item.poId,[]);
+    itemsByOrder.get(item.poId).push(item);
+  }
+  return respond(res,200,{
+    success:true,
+    count:orders.length,
+    purchaseOrders:orders.map(order=>({
+      id:order.$id,
+      createdAt:order.$createdAt||order.updatedAt||"",
+      date:order.orderDate?.slice(0,10)||"",
+      buyer:order.buyer,
+      style:order.style,
+      colour:order.colour,
+      po:order.po,
+      total:Number(order.orderTotal)||0,
+      createdBy:order.createdBy||"",
+      createdByName:userNames.get(String(order.createdBy||"").trim())||"",
+      items:(itemsByOrder.get(order.$id)||[]).map(item=>({
+        id:item.$id,
+        name:item.itemName,
+        mode:item.itemMode,
+        multiplier:Number(item.multiplier)||1
+      }))
+    }))
+  });
+}
+
+async function getPurchaseOrderDetails(req,res,orderId) {
+  await authenticate(req,["admin","reporter","viewer"]);
+  const db=dbClient(req);
+  const order=await db.getRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId});
+  const [sizes,items,history]=await Promise.all([
+    listAllRows(db,TABLES.sizes,[Query.equal("poId",orderId)]),
+    listAllRows(db,TABLES.items,[Query.equal("poId",orderId)]),
+    listAllRows(db,TABLES.history,[Query.equal("recordId",orderId),Query.equal("tableName","purchase_orders")])
+  ]);
+  const userNames=await resolveUserNameMap(req,[order.createdBy,...history.map(row=>row.editorId)]);
+  const auditHistory=history.map(entry=>{
+    let snapshot={};try{snapshot=JSON.parse(entry.beforeJson||"{}");}catch{}
+    return {
+      id:entry.$id,editorId:entry.editorId,
+      editorName:snapshot.actorName||userNames.get(entry.editorId)||"",
+      action:snapshot.action||"edited",
+      editedAt:entry.editedAt||entry.$createdAt||"",
+      changes:{before:snapshot.before??null,after:snapshot.after??null}
+    };
+  }).sort((a,b)=>String(b.editedAt).localeCompare(String(a.editedAt)));
+  sizes.sort((a,b)=>a.sizePosition-b.sizePosition);
+  return respond(res,200,{
+    success:true,
+    purchaseOrder:{
+      id:order.$id,createdAt:order.$createdAt||order.updatedAt||"",
+      date:order.orderDate?.slice(0,10)||"",buyer:order.buyer,style:order.style,
+      colour:order.colour,po:order.po,total:Number(order.orderTotal)||0,
+      inciemData:(()=>{try{return order.inciemData?JSON.parse(order.inciemData):null;}catch{return null;}})(),
+      createdBy:order.createdBy||"",
+      createdByName:auditHistory.find(x=>x.action==="created")?.editorName||userNames.get(String(order.createdBy||"").trim())||"",
+      auditHistory,
+      sizes:sizes.map(row=>({id:row.$id,size:row.sizeLabel,quantity:row.sizeOrder,position:row.sizePosition})),
+      items:items.filter(row=>row.isActive!==false).map(row=>({id:row.$id,name:row.itemName,mode:row.itemMode,multiplier:Number(row.multiplier)||1})),
+    }
+  });
+}
+
+async function getPurchaseOrderAuditBatch(req,res,orderIds) {
+  await authenticate(req,["admin","reporter","viewer"]);
+  const db=dbClient(req);
+  const history=await listRowsByValues(db,TABLES.history,"recordId",orderIds,50,[Query.equal("tableName","purchase_orders")]);
+  const userNames=await resolveUserNameMap(req,history.map(row=>row.editorId));
+  const grouped=new Map();
+  for(const entry of history){
+    if(!grouped.has(entry.recordId))grouped.set(entry.recordId,[]);
+    let snapshot={};try{snapshot=JSON.parse(entry.beforeJson||"{}");}catch{}
+    grouped.get(entry.recordId).push({
+      id:entry.$id,editorId:entry.editorId,
+      editorName:snapshot.actorName||userNames.get(entry.editorId)||"",
+      action:snapshot.action||"edited",
+      editedAt:entry.editedAt||entry.$createdAt||"",
+      changes:{before:snapshot.before??null,after:snapshot.after??null}
+    });
+  }
+  return respond(res,200,{
+    success:true,
+    purchaseOrders:orderIds.map(id=>({
+      id,auditHistory:(grouped.get(id)||[]).sort((a,b)=>String(b.editedAt).localeCompare(String(a.editedAt)))
+    }))
+  });
+}
 
 async function getPurchaseOrders(req, res) {
 
@@ -797,7 +903,8 @@ async function getPurchaseOrders(req, res) {
       items: related.items.filter(i=>i.isActive!==false).map(i => ({
         id: i.$id,
         name: i.itemName,
-        mode: i.itemMode
+        mode: i.itemMode,
+        multiplier: Number(i.multiplier)||1
       }))
 
     });
@@ -1059,7 +1166,7 @@ async function updatePurchaseOrder(req,res,orderId,errorLog) {
   if(await checkDuplicate(db,data,orderId)) throw httpError(409,"Another Purchase Order already uses this Buyer + Style + Colour + PO.");
   const related=await getOrderRows(db,orderId);
   const movements=await listAllRows(db,TABLES.movements,[Query.equal("poId",orderId)]);
-  const before={order:{buyer:existing.buyer,style:existing.style,colour:existing.colour,po:existing.po,orderDate:existing.orderDate,orderTotal:existing.orderTotal},sizes:related.sizes.map(x=>({size:x.sizeLabel,quantity:x.sizeOrder,position:x.sizePosition})),items:related.items.filter(x=>x.isActive!==false).map(x=>({name:x.itemName,mode:x.itemMode})),inciemData:existing.inciemData||null};
+  const before={order:{buyer:existing.buyer,style:existing.style,colour:existing.colour,po:existing.po,orderDate:existing.orderDate,orderTotal:existing.orderTotal},sizes:related.sizes.map(x=>({size:x.sizeLabel,quantity:x.sizeOrder,position:x.sizePosition})),items:related.items.filter(x=>x.isActive!==false).map(x=>({name:x.itemName,mode:x.itemMode,multiplier:Number(x.multiplier)||1})),inciemData:existing.inciemData||null};
   const created=[];
   try {
     // Reconcile size rows in place. Reusing matching rows avoids unique-index
@@ -1121,13 +1228,17 @@ async function updatePurchaseOrder(req,res,orderId,errorLog) {
     for(let itemIndex=0;itemIndex<requestedItems.length;itemIndex++){
       const item=requestedItems[itemIndex];
       if(!matchedIndexes.has(itemIndex)){
-        const row=await db.createRow({databaseId:DATABASE,tableId:TABLES.items,rowId:ID.unique(),data:{poId:orderId,itemName:item.name,itemMode:item.mode,isActive:true}});
+        const row=await db.createRow({databaseId:DATABASE,tableId:TABLES.items,rowId:ID.unique(),data:{poId:orderId,itemName:item.name,itemMode:item.mode,multiplier:item.multiplier??1,isActive:true}});
         created.push({tableId:TABLES.items,rowId:row.$id});
       }
     }
     // Keep legacy rows visible as current only if they match the submitted structure.
-    for(const {row} of reusable){
-      if(row.isActive===false) await db.updateRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id,data:{isActive:true}});
+    for(const {row,index} of reusable){
+      const requested=requestedItems[index];
+      await db.updateRow({databaseId:DATABASE,tableId:TABLES.items,rowId:row.$id,data:{
+        isActive:true,
+        multiplier:requested?.multiplier??1
+      }});
     }
     await db.updateRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId,data:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total,inciemData:data.inciemData?JSON.stringify(data.inciemData):"",updatedAt:new Date().toISOString()}});
     await saveEditHistory(db,"purchase_orders",orderId,user,before,{order:{buyer:data.buyer,style:data.style,colour:data.colour,po:data.po,orderDate:toDateTime(data.date),orderTotal:data.total},sizes:data.sizes,items:requestedItems,inciemData:data.inciemData});
@@ -1195,6 +1306,11 @@ async function addItemToPurchaseOrder(req, res, orderId) {
 
   const itemName = clean(data.itemName);
   const itemMode = clean(data.itemMode);
+  const multiplier = data.multiplier == null || data.multiplier === "" ? 1 : Number(data.multiplier);
+
+  if (!Number.isSafeInteger(multiplier) || multiplier < 1 || multiplier > 100) {
+    throw httpError(400,"Multiplier must be a whole number from 1 to 100.");
+  }
 
   if (!itemName || itemName.length > 200) {
     throw httpError(
@@ -1264,6 +1380,7 @@ async function addItemToPurchaseOrder(req, res, orderId) {
         poId: orderId,
         itemName,
         itemMode,
+        multiplier,
         isActive: true
       }
     });
@@ -1287,7 +1404,8 @@ async function addItemToPurchaseOrder(req, res, orderId) {
     item: {
       id: savedItem.$id,
       name: savedItem.itemName,
-      mode: savedItem.itemMode
+      mode: savedItem.itemMode,
+      multiplier: Number(savedItem.multiplier)||1
     },
     addedBy: user.id
   });
@@ -1299,22 +1417,65 @@ RECEIVED / DELIVERED CLOUD TRANSACTIONS
 ==================================================
 */
 
-async function getMovements(req, res) {
+async function getMovementSummaries(req,res) {
+  await authenticate(req, ["admin","reporter","viewer"]);
+  const db=dbClient(req);
+  const movements=await listAllRows(db,TABLES.movements);
+  const userNames=await resolveUserNameMap(req,movements.map(m=>m.createdBy));
+  return respond(res,200,{
+    success:true,
+    movements:movements.map(m=>({
+      id:m.$id,
+      createdAt:m.$createdAt||"",
+      createdBy:m.createdBy||"",
+      createdByName:userNames.get(String(m.createdBy||"").trim())||"",
+      updatedBy:m.updatedBy||"",
+      updatedAt:m.updatedAt||"",
+      poId:m.poId,
+      itemId:m.itemId,
+      item:m.itemNameSnapshot||"Unknown item",
+      date:m.reportDate?.slice(0,10)||"",
+      type:m.movementType,
+      totalQty:m.totalQty
+    }))
+  });
+}
+
+async function getMovements(req, res, purchaseOrderId = null, movementIdsFilter = null) {
   await authenticate(req, ["admin", "reporter", "viewer"]);
   const db = dbClient(req);
-  const movements = await listAllRows(db, TABLES.movements);
+  // All Orders report requests are scoped to one PO to avoid reading unrelated transactions.
+  const movements = movementIdsFilter
+    ? await listRowsByValues(db,TABLES.movements,"$id",movementIdsFilter)
+    : await listAllRows(
+        db,
+        TABLES.movements,
+        purchaseOrderId ? [Query.equal("poId", purchaseOrderId)] : []
+      );
   const movementIds = movements.map(m => m.$id);
   const orderIds = [...new Set(movements.map(m => m.poId).filter(Boolean))];
-  const itemIds = [...new Set(movements.map(m => m.itemId).filter(Boolean))];
-  // Movement reports need only the linked POs, items and sizes, not every
-  // unused master row in the database.
-  const [orders,items,sizes,details,auditRows] = await Promise.all([
+  // Load only the PO rows, movement snapshots, and matching audit rows first.
+  const [orders,details,auditRows] = await Promise.all([
     listRowsByValues(db,TABLES.orders,"$id",orderIds),
-    listRowsByValues(db,TABLES.items,"$id",itemIds),
-    listRowsByValues(db,TABLES.sizes,"poId",orderIds),
     listRowsByValues(db,TABLES.movementDetails,"movementId",movementIds),
-    listAllRows(db,TABLES.history,[Query.equal("tableName","item_movements")])
+    listRowsByValues(db,TABLES.history,"recordId",movementIds,50,[Query.equal("tableName","item_movements")])
   ]);
+  const detailMovementIds=new Set(details.map(row=>row.movementId));
+  // Item rows are only a fallback for legacy movements without saved detail
+  // snapshots or without an item-name snapshot.
+  const neededItemIds=[...new Set(movements
+    .filter(m=>!m.itemNameSnapshot||!detailMovementIds.has(m.$id))
+    .map(m=>m.itemId)
+    .filter(Boolean))];
+  const items=await listRowsByValues(db,TABLES.items,"$id",neededItemIds);
+  const sizeModeItemIds=new Set(items.filter(item=>item.itemMode==="size").map(item=>item.$id));
+  const legacySizePoIds=[...new Set(movements
+    .filter(m=>!detailMovementIds.has(m.$id)&&sizeModeItemIds.has(m.itemId))
+    .map(m=>m.poId)
+    .filter(Boolean))];
+  // Size rows are only needed as a fallback for legacy transactions without
+  // immutable movement-detail snapshots. New transactions already carry labels.
+  const sizes=await listRowsByValues(db,TABLES.sizes,"poId",legacySizePoIds);
   const userNames=await resolveUserNameMap(req,[
     ...movements.map(m=>m.createdBy),
     ...auditRows.map(row=>row.editorId)
@@ -1829,6 +1990,11 @@ export default async ({
     if (method === "POST" && recoveryRejectMatch) return await rejectPasswordRecovery(req,res,recoveryRejectMatch[1]);
 
     if (method === "GET" && path === "/movements") return await getMovements(req,res);
+    if (method === "GET" && path === "/movements/summary") return await getMovementSummaries(req,res);
+    const movementBatchMatch = path.match(/^\/movements\/batch\/([^/]+)$/);
+    if (method === "GET" && movementBatchMatch) return await getMovements(req,res,null,decodeURIComponent(movementBatchMatch[1]).split(",").filter(Boolean));
+    const movementsForPoMatch = path.match(/^\/movements\/po\/([^/]+)$/);
+    if (method === "GET" && movementsForPoMatch) return await getMovements(req,res,decodeURIComponent(movementsForPoMatch[1]));
     if (method === "POST" && path === "/movements") return await createMovement(req,res);
     const movementMatch = path.match(/^\/movements\/([^/]+)$/);
     if (method === "PUT" && movementMatch) return await updateMovement(req,res,movementMatch[1]);
@@ -1840,6 +2006,11 @@ export default async ({
     ==========================================
     */
 
+    if (method === "GET" && path === "/purchase-orders/summary") return await getPurchaseOrderSummaries(req,res);
+    const purchaseOrderAuditBatchMatch=path.match(/^\/purchase-orders\/audit-batch\/([^/]+)$/);
+    if(method==="GET"&&purchaseOrderAuditBatchMatch)return await getPurchaseOrderAuditBatch(req,res,decodeURIComponent(purchaseOrderAuditBatchMatch[1]).split(",").filter(Boolean));
+    const purchaseOrderDetailMatch=path.match(/^\/purchase-orders\/([^/]+)$/);
+    if(method==="GET"&&purchaseOrderDetailMatch)return await getPurchaseOrderDetails(req,res,decodeURIComponent(purchaseOrderDetailMatch[1]));
     if (
       method === "GET" &&
       path === "/purchase-orders"
