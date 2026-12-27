@@ -1834,7 +1834,7 @@ export default async ({
     if (method === "POST" && recoveryRejectMatch) return await rejectPasswordRecovery(req,res,recoveryRejectMatch[1]);
 
     if (method === "GET" && path === "/movements") return await getMovements(req,res);
-    const movementsForPoMatch = path.match(/^\\/movements\\/po\\/([^/]+)$/);
+    const movementsForPoMatch = path.match(/^\/movements\/po\/([^/]+)$/);
     if (method === "GET" && movementsForPoMatch) return await getMovements(req,res,decodeURIComponent(movementsForPoMatch[1]));
     if (method === "POST" && path === "/movements") return await createMovement(req,res);
     const movementMatch = path.match(/^\/movements\/([^/]+)$/);
