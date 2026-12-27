@@ -1868,6 +1868,7 @@ async function showApplication(user,role){
 }
 
 function showLoginScreen(){
+  movementDataSession++;
   currentUser=null;
   currentRole=null;
   cloudReady=false;
@@ -2289,6 +2290,7 @@ let movementsSummaryLoading=false;
 let movementsSummaryPromise=null;
 let transactionDetailsPromise=null;
 let movementPoCache=new Map();
+let movementDataSession=0;
 
 /* ============================================
    NAVIGATION
@@ -3471,12 +3473,14 @@ function mapCloudMovement(m){
 // A report launched from All Orders needs only one PO's transaction history.
 // Keep it separate from the full editor/history cache so unrelated POs are not read.
 async function loadCloudMovementsForPo(poId){
+  const session=movementDataSession;
   if(!poId)return false;
   if(movementsReady)return true;
   if(movementsLoading && movementsLoadPromise)return await movementsLoadPromise;
   if(hasFreshMovementPoCache(poId))return true;
   try{
     const result=await callBackend("GET","/movements/po/"+encodeURIComponent(poId));
+    if(session!==movementDataSession)return false;
     if(!Array.isArray(result.movements))throw new Error("Invalid purchase-order movement response.");
     const selected=result.movements.map(mapCloudMovement);
     store.moves=store.moves.filter(m=>m.poId!==poId).concat(selected);
@@ -3485,12 +3489,14 @@ async function loadCloudMovementsForPo(poId){
     renderMovementSummary();
     return true;
   }catch(err){
+    if(session!==movementDataSession)return false;
     showMessage("mMsg","This purchase order's transactions could not be loaded: "+err.message,true);
     return false;
   }
 }
 
 async function loadCloudMovementSummaries(){
+  const session=movementDataSession;
   if(movementsReady||movementsSummaryReady)return true;
   if(movementsLoading&&movementsLoadPromise)return await movementsLoadPromise;
   if(movementsSummaryLoading&&movementsSummaryPromise)return movementsSummaryPromise;
@@ -3498,6 +3504,7 @@ async function loadCloudMovementSummaries(){
   movementsSummaryPromise=(async()=>{
     try{
       const result=await callBackend("GET","/movements/summary");
+      if(session!==movementDataSession)return false;
       if(!Array.isArray(result.movements))throw new Error("Invalid movement summary response.");
       const fullById=new Map(store.moves.filter(m=>!m.summaryOnly).map(m=>[m.id,m]));
       store.moves=result.movements.map(m=>fullById.get(m.id)||({
@@ -3513,6 +3520,7 @@ async function loadCloudMovementSummaries(){
       searchHistory();
       return true;
     }catch(err){
+      if(session!==movementDataSession)return false;
       movementsSummaryReady=false;
       store.moves=[];
       renderTransactions();
@@ -3520,17 +3528,21 @@ async function loadCloudMovementSummaries(){
       showMessage("mMsg","Transaction summaries could not be loaded: "+err.message,true);
       return false;
     }finally{
-      movementsSummaryLoading=false;
-      movementsSummaryPromise=null;
+      if(session===movementDataSession){
+        movementsSummaryLoading=false;
+        movementsSummaryPromise=null;
+      }
     }
   })();
   return movementsSummaryPromise;
 }
 
 async function loadVisibleMovementDetails(ids){
+  const session=movementDataSession;
   const pending=[...new Set(ids)].filter(id=>store.moves.some(m=>m.id===id&&m.summaryOnly));
   if(!pending.length)return true;
   const result=await callBackend("GET","/movements/batch/"+encodeURIComponent(pending.join(",")));
+  if(session!==movementDataSession)return false;
   if(!Array.isArray(result.movements))throw new Error("Invalid transaction detail response.");
   const detailById=new Map(result.movements.map(mapCloudMovement).map(m=>[m.id,m]));
   // Drop stale summary rows that disappeared between the summary and detail requests.
@@ -3540,6 +3552,7 @@ async function loadVisibleMovementDetails(ids){
 }
 
 function loadCloudMovements(){
+  const session=movementDataSession;
   if(movementsReady) return Promise.resolve(true);
   if(movementsLoading && movementsLoadPromise) return movementsLoadPromise;
   movementsLoading=true;
@@ -3549,6 +3562,7 @@ function loadCloudMovements(){
     try{
       if(movementsSummaryLoading&&movementsSummaryPromise)await movementsSummaryPromise;
       const result=await callBackend("GET","/movements");
+      if(session!==movementDataSession)return false;
       if(!Array.isArray(result.movements)) throw new Error("Invalid movement response from backend.");
       store.moves=result.movements.map(mapCloudMovement);
       movementsReady=true;
@@ -3560,6 +3574,7 @@ function loadCloudMovements(){
       showMessage("mMsg","Received & Delivered cloud records loaded successfully.");
       return true;
     }catch(err){
+      if(session!==movementDataSession)return false;
       movementsReady=false;
       movementsSummaryReady=false;
       movementPoCache.clear();
@@ -3570,8 +3585,10 @@ function loadCloudMovements(){
       showMessage("mMsg","Appwrite cloud records could not be loaded: "+err.message,true);
       return false;
     }finally{
-      movementsLoading=false;
-      movementsLoadPromise=null;
+      if(session===movementDataSession){
+        movementsLoading=false;
+        movementsLoadPromise=null;
+      }
     }
   })();
   return movementsLoadPromise;
