@@ -1877,6 +1877,10 @@ function showLoginScreen(){
   movementsReady=false;
   movementsLoading=false;
   movementsLoadPromise=null;
+  movementsSummaryReady=false;
+  movementsSummaryLoading=false;
+  movementsSummaryPromise=null;
+  transactionDetailsPromise=null;
   movementPoCache.clear();
   activePo=null;
   selectedHistory=null;
@@ -2280,6 +2284,10 @@ let savingPo=false;
 let movementsReady=false;
 let movementsLoading=false;
 let movementsLoadPromise=null;
+let movementsSummaryReady=false;
+let movementsSummaryLoading=false;
+let movementsSummaryPromise=null;
+let transactionDetailsPromise=null;
 let movementPoCache=new Set();
 
 /* ============================================
@@ -2336,10 +2344,13 @@ function page(name){
     else page("po");
   }
 
-  if(["movement","history","calc"].includes(name) && !movementsReady && !movementsLoading && !(name==="calc" && selectedHistory && movementPoCache.has(selectedHistory))){
-    // Transaction records are fetched only when a transaction/report screen is opened.
-    // Login and ordinary All Orders navigation no longer load the full movement dataset.
+  if(name==="movement" && !movementsReady && !movementsLoading){
+    // The transaction editor needs full quantity history for the selected PO.
     loadCloudMovements();
+  }
+  if(["history","calc"].includes(name) && !movementsSummaryReady && !movementsSummaryLoading && !(name==="calc" && selectedHistory && movementPoCache.has(selectedHistory))){
+    // History/search first loads lightweight movement headers; quantity details are paged in.
+    loadCloudMovementSummaries();
   }
   if(name==="movement")refreshMovement();
   if(name==="allOrders")renderAllOrders();
@@ -3466,6 +3477,52 @@ async function loadCloudMovementsForPo(poId){
   }
 }
 
+async function loadCloudMovementSummaries(){
+  if(movementsReady||movementsSummaryReady)return true;
+  if(movementsSummaryLoading&&movementsSummaryPromise)return movementsSummaryPromise;
+  movementsSummaryLoading=true;
+  movementsSummaryPromise=(async()=>{
+    try{
+      const result=await callBackend("GET","/movements/summary");
+      if(!Array.isArray(result.movements))throw new Error("Invalid movement summary response.");
+      const fullById=new Map(store.moves.filter(m=>!m.summaryOnly).map(m=>[m.id,m]));
+      store.moves=result.movements.map(m=>fullById.get(m.id)||({
+        ...mapCloudMovement(m),
+        summaryOnly:true,
+        values:[],
+        labels:[],
+        inciemLabels:[],
+        auditHistory:[]
+      }));
+      movementsSummaryReady=true;
+      renderTransactions();
+      searchHistory();
+      return true;
+    }catch(err){
+      movementsSummaryReady=false;
+      store.moves=[];
+      renderTransactions();
+      searchHistory();
+      showMessage("mMsg","Transaction summaries could not be loaded: "+err.message,true);
+      return false;
+    }finally{
+      movementsSummaryLoading=false;
+      movementsSummaryPromise=null;
+    }
+  })();
+  return movementsSummaryPromise;
+}
+
+async function loadVisibleMovementDetails(ids){
+  const pending=[...new Set(ids)].filter(id=>store.moves.some(m=>m.id===id&&m.summaryOnly));
+  if(!pending.length)return true;
+  const result=await callBackend("GET","/movements/batch/"+encodeURIComponent(pending.join(",")));
+  if(!Array.isArray(result.movements))throw new Error("Invalid transaction detail response.");
+  const detailById=new Map(result.movements.map(mapCloudMovement).map(m=>[m.id,m]));
+  store.moves=store.moves.map(m=>detailById.get(m.id)||m);
+  return true;
+}
+
 function loadCloudMovements(){
   if(movementsReady) return Promise.resolve(true);
   if(movementsLoading && movementsLoadPromise) return movementsLoadPromise;
@@ -3474,10 +3531,12 @@ function loadCloudMovements(){
   checkMoveDuplicate();
   movementsLoadPromise=(async()=>{
     try{
+      if(movementsSummaryLoading&&movementsSummaryPromise)await movementsSummaryPromise;
       const result=await callBackend("GET","/movements");
       if(!Array.isArray(result.movements)) throw new Error("Invalid movement response from backend.");
       store.moves=result.movements.map(mapCloudMovement);
       movementsReady=true;
+      movementsSummaryReady=true;
       renderTransactions();
       searchHistory();
       refreshMovement();
@@ -3486,6 +3545,7 @@ function loadCloudMovements(){
       return true;
     }catch(err){
       movementsReady=false;
+      movementsSummaryReady=false;
       movementPoCache.clear();
       store.moves=[];
       renderTransactions();
