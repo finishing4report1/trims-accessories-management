@@ -2269,6 +2269,7 @@ let selectedHistory=null;
 let savingPo=false;
 let movementsReady=false;
 let movementsLoading=false;
+let movementsLoadPromise=null;
 
 /* ============================================
    NAVIGATION
@@ -3426,33 +3427,38 @@ $("clearMovement").onclick=()=>{
   movementTotal();
 };
 
-async function loadCloudMovements(){
-  if(movementsReady || movementsLoading) return movementsReady;
+function loadCloudMovements(){
+  if(movementsReady) return Promise.resolve(true);
+  if(movementsLoading && movementsLoadPromise) return movementsLoadPromise;
   movementsLoading=true;
   movementsReady=false;
   checkMoveDuplicate();
-  try{
-    const result=await callBackend("GET","/movements");
-    if(!Array.isArray(result.movements)) throw new Error("Invalid movement response from backend.");
-    store.moves=result.movements.map(m=>({id:m.id,createdAt:m.createdAt||"",createdBy:m.createdBy||"",createdByName:m.createdByName||"",updatedBy:m.updatedBy||"",updatedAt:m.updatedAt||"",deliveredTo:m.deliveredTo||"",challanNumber:m.challanNumber||"",auditHistory:Array.isArray(m.auditHistory)?m.auditHistory:[],poId:m.poId,itemId:m.itemId,item:m.item,date:m.date,type:m.type,values:Array.isArray(m.values)?m.values:[],labels:Array.isArray(m.labels)?m.labels:[],inciemLabels:Array.isArray(m.inciemLabels)?m.inciemLabels:[]}));
-    movementsReady=true;
-    movementsLoading=false;
-    renderTransactions();
-    searchHistory();
-    refreshMovement();
-    checkMoveDuplicate();
-    showMessage("mMsg","Received & Delivered cloud records loaded successfully.");
-    return true;
-  }catch(err){
-    movementsReady=false;
-    movementsLoading=false;
-    store.moves=[];
-    renderTransactions();
-    searchHistory();
-    checkMoveDuplicate();
-    showMessage("mMsg","Appwrite cloud records could not be loaded: "+err.message,true);
-    return false;
-  }
+  movementsLoadPromise=(async()=>{
+    try{
+      const result=await callBackend("GET","/movements");
+      if(!Array.isArray(result.movements)) throw new Error("Invalid movement response from backend.");
+      store.moves=result.movements.map(m=>({id:m.id,createdAt:m.createdAt||"",createdBy:m.createdBy||"",createdByName:m.createdByName||"",updatedBy:m.updatedBy||"",updatedAt:m.updatedAt||"",deliveredTo:m.deliveredTo||"",challanNumber:m.challanNumber||"",auditHistory:Array.isArray(m.auditHistory)?m.auditHistory:[],poId:m.poId,itemId:m.itemId,item:m.item,date:m.date,type:m.type,values:Array.isArray(m.values)?m.values:[],labels:Array.isArray(m.labels)?m.labels:[],inciemLabels:Array.isArray(m.inciemLabels)?m.inciemLabels:[]}));
+      movementsReady=true;
+      renderTransactions();
+      searchHistory();
+      refreshMovement();
+      checkMoveDuplicate();
+      showMessage("mMsg","Received & Delivered cloud records loaded successfully.");
+      return true;
+    }catch(err){
+      movementsReady=false;
+      store.moves=[];
+      renderTransactions();
+      searchHistory();
+      checkMoveDuplicate();
+      showMessage("mMsg","Appwrite cloud records could not be loaded: "+err.message,true);
+      return false;
+    }finally{
+      movementsLoading=false;
+      movementsLoadPromise=null;
+    }
+  })();
+  return movementsLoadPromise;
 }
 
 $("saveMovement").onclick=async()=>{
