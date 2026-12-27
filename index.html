@@ -1825,7 +1825,7 @@ function beginEditPo(id){
     inciemRows=(p.inciemData.items||[]).map(x=>({name:x.name,quantities:[...(x.quantities||[])]}));
     renderInseamTable();
   }else{resetInseam();}
-  items=p.items.map(i=>({name:i.name,mode:i.mode,multiplier:Number(i.multiplier)||1}));renderItems();totalPo();updatePoLock();
+  items=p.items.map(i=>({id:i.id,name:i.name,mode:i.mode,multiplier:Number(i.multiplier)||1}));renderItems();totalPo();updatePoLock();
   $("savePo").textContent="Update Order Entry";
   page("po");window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -2519,40 +2519,20 @@ renderInseamTable();
 ============================================ */
 
 function renderItems(){
-  $("itemRows").innerHTML=items.map(
-    (item,index)=>`
-      <tr>
-        <td>${esc(item.name)}</td>
-        <td>
-          ${item.mode==="size"
-            ?"Size-wise"
-            :"Not Size-wise"}
-        </td>
-        <td>${Number(item.multiplier)>1?Number(item.multiplier):""}</td>
-        <td>
-          <button class="btn danger"
-            data-remove="${index}"
-            type="button">
-            Remove
-          </button>
-        </td>
-      </tr>
-    `
-  ).join("");
-
-  document.querySelectorAll("[data-remove]")
-    .forEach(button=>{
-      button.onclick=()=>{
-        if(!canEdit())return;
-
-        items.splice(
-          Number(button.dataset.remove),
-          1
-        );
-
-        renderItems();
-      };
-    });
+  $("itemRows").innerHTML=items.map((item,index)=>`
+    <tr>
+      <td><input type="text" data-item-name="${index}" value="${esc(item.name)}" aria-label="Item name" style="width:100%;min-width:110px"></td>
+      <td>${item.mode==="size"?"Size-wise":"Not Size-wise"}</td>
+      <td><input type="number" min="1" max="100" step="1" data-item-multiplier="${index}" value="${Number(item.multiplier)>1?Number(item.multiplier):""}" placeholder="1" aria-label="Multiplier" style="width:76px"></td>
+      <td><button class="btn danger" data-remove="${index}" type="button">Remove</button></td>
+    </tr>`).join("");
+  document.querySelectorAll("[data-item-name]").forEach(input=>{
+    input.onchange=()=>{if(!canEdit())return;const i=Number(input.dataset.itemName);const value=input.value.trim();if(!value){input.value=items[i].name;showMessage("poMsg","Item name cannot be blank.",true);return;}if(items.some((x,j)=>j!==i&&norm(x.name)===norm(value))){input.value=items[i].name;showMessage("poMsg","This item already exists.",true);return;}items[i].name=value;};
+  });
+  document.querySelectorAll("[data-item-multiplier]").forEach(input=>{
+    input.onchange=()=>{if(!canEdit())return;const i=Number(input.dataset.itemMultiplier);const raw=input.value.trim();const value=raw===""?1:Number(raw);if(!Number.isSafeInteger(value)||value<1||value>100){input.value=Number(items[i].multiplier)>1?items[i].multiplier:"";showMessage("poMsg","Multiplier must be a whole number from 1 to 100.",true);return;}items[i].multiplier=value;};
+  });
+  document.querySelectorAll("[data-remove]").forEach(button=>{button.onclick=()=>{if(!canEdit())return;items.splice(Number(button.dataset.remove),1);renderItems();};});
 }
 
 $("addItem").onclick=()=>{
@@ -2990,6 +2970,7 @@ $("savePo").onclick=async()=>{
     inciemData:p.inciemData,
 
     items:p.items.map(i=>({
+      id:i.id||undefined,
       name:i.name,
       mode:i.mode,
       multiplier:Number(i.multiplier)||1
