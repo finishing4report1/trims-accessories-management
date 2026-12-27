@@ -2722,8 +2722,10 @@ function updatePoLock(showDuplicateMessage=false){
 ============================================ */
 
 async function loadCloudPurchaseOrders(){
-  // Any PO refresh may reflect edited/deleted order structure; discard scoped report cache.
+  // A PO refresh may change sizes/items used by movement reports; invalidate all movement caches.
   movementPoCache.clear();
+  movementsReady=false;
+  movementsSummaryReady=false;
   cloudReady=false;
   updatePoLock();
 
@@ -3586,6 +3588,9 @@ $("saveMovement").onclick=async()=>{
       ?{date:movement.date,type:movement.type,labels,inciemLabels,values,deliveredTo,challanNumber}
       :{poId:activePo.id,itemId:item.id,date:movement.date,type:movement.type,labels,inciemLabels,values,deliveredTo,challanNumber};
     const result=await callBackend(method,path,payload);
+    // The write succeeded, so force a fresh read rather than accepting the ready-cache shortcut.
+    movementsReady=false;
+    movementsSummaryReady=false;
     movementPoCache.clear();
     editingMovementId=null;
     movementEditLabels=null;
