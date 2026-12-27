@@ -3003,7 +3003,8 @@ function renderAllOrders(){
   }));
   document.querySelectorAll("[data-use-order]").forEach(btn=>btn.onclick=()=>useOrderInMovement(btn.dataset.useOrder));
   document.querySelectorAll("[data-print-receive-report]").forEach(button=>{
-    button.onclick=()=>{
+    button.onclick=async()=>{
+      await loadCloudMovements();
       selectedHistory=button.dataset.printReceiveReport;
       $("hDate").value="";
       renderHistory();
@@ -3011,7 +3012,8 @@ function renderAllOrders(){
     };
   });
   document.querySelectorAll("[data-print-delivered-report]").forEach(button=>{
-    button.onclick=()=>{
+    button.onclick=async()=>{
+      await loadCloudMovements();
       selectedHistory=button.dataset.printDeliveredReport;
       $("hDate").value="";
       renderHistory();
@@ -3030,7 +3032,8 @@ function renderAllOrders(){
   refreshSearchableSelect("allOrdersSelect");
 }
 
-function openOrderCalculatedReport(id,shouldPrint){
+async function openOrderCalculatedReport(id,shouldPrint){
+  await loadCloudMovements();
   const p=store.pos.find(order=>order.id===id);
   if(!p)return;
   selectedHistory=p.id;
