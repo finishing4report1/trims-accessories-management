@@ -3449,6 +3449,7 @@ function mapCloudMovement(m){
 async function loadCloudMovementsForPo(poId){
   if(!poId)return false;
   if(movementsReady)return true;
+  if(movementsLoading && movementsLoadPromise)return await movementsLoadPromise;
   if(movementPoCache.has(poId))return true;
   try{
     const result=await callBackend("GET","/movements/po/"+encodeURIComponent(poId));
