@@ -2737,6 +2737,75 @@ function updatePoLock(showDuplicateMessage=false){
    LOAD CLOUD PURCHASE ORDERS
 ============================================ */
 
+async function loadCloudPurchaseOrderDetails(id){
+  const po=store.pos.find(p=>p.id===id);
+  if(!po)return false;
+  if(po.detailsLoaded)return true;
+  if(poDetailPromises.has(id))return poDetailPromises.get(id);
+  const session=movementDataSession;
+  const promise=(async()=>{
+    try{
+      const result=await callBackend("GET","/purchase-orders/"+encodeURIComponent(id));
+      if(session!==movementDataSession)return false;
+      const detail=result.purchaseOrder;
+      if(!detail)throw new Error("The selected Order Entry was not returned.");
+      Object.assign(po,{
+        createdAt:detail.createdAt||po.createdAt,
+        createdBy:detail.createdBy||po.createdBy,
+        createdByName:detail.createdByName||po.createdByName,
+        auditHistory:Array.isArray(detail.auditHistory)?detail.auditHistory:[],
+        auditLoaded:true,
+        date:detail.date||po.date,
+        buyer:detail.buyer||po.buyer,
+        style:detail.style||po.style,
+        colour:detail.colour||po.colour,
+        po:detail.po||po.po,
+        total:Number(detail.total??po.total)||0,
+        sizes:(detail.sizes||[]).map(row=>row.size),
+        qty:(detail.sizes||[]).map(row=>row.quantity),
+        inciemData:detail.inciemData||null,
+        items:(detail.items||[]).map(item=>({id:item.id,name:item.name,mode:item.mode})),
+        detailsLoaded:true
+      });
+      return true;
+    }catch(err){
+      if(session===movementDataSession)showMessage("poMsg","Order details could not be loaded: "+err.message,true);
+      return false;
+    }
+  })();
+  poDetailPromises.set(id,promise);
+  try{return await promise;}
+  finally{if(session===movementDataSession)poDetailPromises.delete(id);}
+}
+
+async function loadCloudPurchaseOrderAudits(ids){
+  const pending=[...new Set(ids)].filter(id=>{
+    const po=store.pos.find(p=>p.id===id);
+    return po&&!po.auditLoaded&&!poAuditLoadingIds.has(id);
+  });
+  if(!pending.length)return true;
+  const session=movementDataSession;
+  pending.forEach(id=>poAuditLoadingIds.add(id));
+  try{
+    const result=await callBackend("GET","/purchase-orders/audit-batch/"+encodeURIComponent(pending.join(",")));
+    if(session!==movementDataSession)return false;
+    if(!Array.isArray(result.purchaseOrders))throw new Error("Invalid Order Entry audit response.");
+    result.purchaseOrders.forEach(entry=>{
+      const po=store.pos.find(p=>p.id===entry.id);
+      if(po){
+        po.auditHistory=Array.isArray(entry.auditHistory)?entry.auditHistory:[];
+        po.auditLoaded=true;
+      }
+    });
+    return true;
+  }catch(err){
+    if(session===movementDataSession)showMessage("poMsg","Order editing history could not be loaded: "+err.message,true);
+    return false;
+  }finally{
+    if(session===movementDataSession)pending.forEach(id=>poAuditLoadingIds.delete(id));
+  }
+}
+
 async function loadCloudPurchaseOrders(){
   const session=movementDataSession;
   // A PO refresh may change sizes/items used by movement reports; invalidate all movement caches.
