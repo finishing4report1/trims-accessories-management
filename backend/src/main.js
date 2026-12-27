@@ -716,7 +716,7 @@ GET PURCHASE ORDERS
 ==================================================
 */
 
-async async function getPurchaseOrderSummaries(req,res) {
+async function getPurchaseOrderSummaries(req,res) {
   await authenticate(req,["admin","reporter","viewer"]);
   const db=dbClient(req);
   const [orders,allItems]=await Promise.all([
