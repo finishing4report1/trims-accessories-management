@@ -2336,7 +2336,7 @@ function page(name){
     else page("po");
   }
 
-  if(["movement","history","calc"].includes(name) && !movementsReady && !movementsLoading){
+  if(["movement","history","calc"].includes(name) && !movementsReady && !movementsLoading && !(name==="calc" && selectedHistory && movementPoCache.has(selectedHistory))){
     // Transaction records are fetched only when a transaction/report screen is opened.
     // Login and ordinary All Orders navigation no longer load the full movement dataset.
     loadCloudMovements();
@@ -2711,6 +2711,8 @@ function updatePoLock(showDuplicateMessage=false){
 ============================================ */
 
 async function loadCloudPurchaseOrders(){
+  // Any PO refresh may reflect edited/deleted order structure; discard scoped report cache.
+  movementPoCache.clear();
   cloudReady=false;
   updatePoLock();
 
@@ -3483,6 +3485,7 @@ function loadCloudMovements(){
       return true;
     }catch(err){
       movementsReady=false;
+      movementPoCache.clear();
       store.moves=[];
       renderTransactions();
       searchHistory();
