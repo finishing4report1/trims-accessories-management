@@ -3769,11 +3769,14 @@ function renderTransactions(){
   if(visibleRecords.some(({m})=>m.summaryOnly)){
     $("txRows").innerHTML='<tr><td colspan="12">Loading quantities for this page…</td></tr>';
     if(!transactionDetailsPromise){
+      const session=movementDataSession;
       const ids=visibleRecords.filter(({m})=>m.summaryOnly).map(({m})=>m.id);
       transactionDetailsPromise=loadVisibleMovementDetails(ids).then(()=>{
+        if(session!==movementDataSession)return;
         transactionDetailsPromise=null;
         renderTransactions();
       }).catch(err=>{
+        if(session!==movementDataSession)return;
         transactionDetailsPromise=null;
         $("txRows").innerHTML='<tr><td colspan="12">Could not load this page\'s quantities: '+esc(err.message)+'</td></tr>';
         showMessage("mMsg","Some transaction quantities could not be loaded: "+err.message,true);
