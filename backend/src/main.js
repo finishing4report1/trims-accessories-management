@@ -1339,13 +1339,20 @@ async function getMovements(req, res, purchaseOrderId = null, movementIdsFilter 
   const itemIds = [...new Set(movements.map(m => m.itemId).filter(Boolean))];
   // Movement reports need only the linked POs, items and sizes, not every
   // unused master row in the database.
-  const [orders,items,sizes,details,auditRows] = await Promise.all([
+  const [orders,items,details,auditRows] = await Promise.all([
     listRowsByValues(db,TABLES.orders,"$id",orderIds),
     listRowsByValues(db,TABLES.items,"$id",itemIds),
-    listRowsByValues(db,TABLES.sizes,"poId",orderIds),
     listRowsByValues(db,TABLES.movementDetails,"movementId",movementIds),
     listRowsByValues(db,TABLES.history,"recordId",movementIds,50,[Query.equal("tableName","item_movements")])
   ]);
+  const detailMovementIds=new Set(details.map(row=>row.movementId));
+  const legacySizePoIds=[...new Set(movements
+    .filter(m=>!detailMovementIds.has(m.$id)&&itemIds.includes(m.itemId))
+    .map(m=>m.poId)
+    .filter(Boolean))];
+  // Size rows are only needed as a fallback for legacy transactions without
+  // immutable movement-detail snapshots. New transactions already carry labels.
+  const sizes=await listRowsByValues(db,TABLES.sizes,"poId",legacySizePoIds);
   const userNames=await resolveUserNameMap(req,[
     ...movements.map(m=>m.createdBy),
     ...auditRows.map(row=>row.editorId)
