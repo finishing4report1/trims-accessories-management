@@ -1877,6 +1877,7 @@ function showLoginScreen(){
   movementsReady=false;
   movementsLoading=false;
   movementsLoadPromise=null;
+  movementPoCache.clear();
   activePo=null;
   selectedHistory=null;
   refreshAll();
@@ -2279,6 +2280,7 @@ let savingPo=false;
 let movementsReady=false;
 let movementsLoading=false;
 let movementsLoadPromise=null;
+let movementPoCache=new Set();
 
 /* ============================================
    NAVIGATION
@@ -3014,7 +3016,7 @@ function renderAllOrders(){
   document.querySelectorAll("[data-use-order]").forEach(btn=>btn.onclick=()=>useOrderInMovement(btn.dataset.useOrder));
   document.querySelectorAll("[data-print-receive-report]").forEach(button=>{
     button.onclick=async()=>{
-      if(!await loadCloudMovements())return;
+      if(!await loadCloudMovementsForPo(button.dataset.printReceiveReport))return;
       selectedHistory=button.dataset.printReceiveReport;
       $("hDate").value="";
       renderHistory();
@@ -3023,7 +3025,7 @@ function renderAllOrders(){
   });
   document.querySelectorAll("[data-print-delivered-report]").forEach(button=>{
     button.onclick=async()=>{
-      if(!await loadCloudMovements())return;
+      if(!await loadCloudMovementsForPo(button.dataset.printDeliveredReport))return;
       selectedHistory=button.dataset.printDeliveredReport;
       $("hDate").value="";
       renderHistory();
@@ -3043,7 +3045,7 @@ function renderAllOrders(){
 }
 
 async function openOrderCalculatedReport(id,shouldPrint){
-  if(!await loadCloudMovements())return;
+  if(!await loadCloudMovementsForPo(id))return;
   const p=store.pos.find(order=>order.id===id);
   if(!p)return;
   selectedHistory=p.id;
@@ -3436,6 +3438,31 @@ $("clearMovement").onclick=()=>{
   movementTotal();
 };
 
+function mapCloudMovement(m){
+  return {id:m.id,createdAt:m.createdAt||"",createdBy:m.createdBy||"",createdByName:m.createdByName||"",updatedBy:m.updatedBy||"",updatedAt:m.updatedAt||"",deliveredTo:m.deliveredTo||"",challanNumber:m.challanNumber||"",auditHistory:Array.isArray(m.auditHistory)?m.auditHistory:[],poId:m.poId,itemId:m.itemId,item:m.item,date:m.date,type:m.type,values:Array.isArray(m.values)?m.values:[],labels:Array.isArray(m.labels)?m.labels:[],inciemLabels:Array.isArray(m.inciemLabels)?m.inciemLabels:[]};
+}
+
+// A report launched from All Orders needs only one PO's transaction history.
+// Keep it separate from the full editor/history cache so unrelated POs are not read.
+async function loadCloudMovementsForPo(poId){
+  if(!poId)return false;
+  if(movementsReady)return true;
+  if(movementPoCache.has(poId))return true;
+  try{
+    const result=await callBackend("GET","/movements/po/"+encodeURIComponent(poId));
+    if(!Array.isArray(result.movements))throw new Error("Invalid purchase-order movement response.");
+    const selected=result.movements.map(mapCloudMovement);
+    store.moves=store.moves.filter(m=>m.poId!==poId).concat(selected);
+    movementPoCache.add(poId);
+    searchHistory();
+    renderMovementSummary();
+    return true;
+  }catch(err){
+    showMessage("mMsg","This purchase order's transactions could not be loaded: "+err.message,true);
+    return false;
+  }
+}
+
 function loadCloudMovements(){
   if(movementsReady) return Promise.resolve(true);
   if(movementsLoading && movementsLoadPromise) return movementsLoadPromise;
@@ -3446,7 +3473,7 @@ function loadCloudMovements(){
     try{
       const result=await callBackend("GET","/movements");
       if(!Array.isArray(result.movements)) throw new Error("Invalid movement response from backend.");
-      store.moves=result.movements.map(m=>({id:m.id,createdAt:m.createdAt||"",createdBy:m.createdBy||"",createdByName:m.createdByName||"",updatedBy:m.updatedBy||"",updatedAt:m.updatedAt||"",deliveredTo:m.deliveredTo||"",challanNumber:m.challanNumber||"",auditHistory:Array.isArray(m.auditHistory)?m.auditHistory:[],poId:m.poId,itemId:m.itemId,item:m.item,date:m.date,type:m.type,values:Array.isArray(m.values)?m.values:[],labels:Array.isArray(m.labels)?m.labels:[],inciemLabels:Array.isArray(m.inciemLabels)?m.inciemLabels:[]}));
+      store.moves=result.movements.map(mapCloudMovement);
       movementsReady=true;
       renderTransactions();
       searchHistory();
@@ -3492,6 +3519,7 @@ $("saveMovement").onclick=async()=>{
       ?{date:movement.date,type:movement.type,labels,inciemLabels,values,deliveredTo,challanNumber}
       :{poId:activePo.id,itemId:item.id,date:movement.date,type:movement.type,labels,inciemLabels,values,deliveredTo,challanNumber};
     const result=await callBackend(method,path,payload);
+    movementPoCache.clear();
     editingMovementId=null;
     movementEditLabels=null;
     movementEditInseamLabels=null;
