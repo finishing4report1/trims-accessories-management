@@ -757,9 +757,8 @@ async function getPurchaseOrderDetails(req,res,orderId) {
   await authenticate(req,["admin","reporter","viewer"]);
   const db=dbClient(req);
   const order=await db.getRow({databaseId:DATABASE,tableId:TABLES.orders,rowId:orderId});
-  const [sizes,items,history]=await Promise.all([
+  const [sizes,history]=await Promise.all([
     listAllRows(db,TABLES.sizes,[Query.equal("poId",orderId)]),
-    listAllRows(db,TABLES.items,[Query.equal("poId",orderId)]),
     listAllRows(db,TABLES.history,[Query.equal("recordId",orderId),Query.equal("tableName","purchase_orders")])
   ]);
   const userNames=await resolveUserNameMap(req,[order.createdBy,...history.map(row=>row.editorId)]);
@@ -785,7 +784,6 @@ async function getPurchaseOrderDetails(req,res,orderId) {
       createdByName:auditHistory.find(x=>x.action==="created")?.editorName||userNames.get(String(order.createdBy||"").trim())||"",
       auditHistory,
       sizes:sizes.map(row=>({id:row.$id,size:row.sizeLabel,quantity:row.sizeOrder,position:row.sizePosition})),
-      items:items.filter(item=>item.isActive!==false).map(item=>({id:item.$id,name:item.itemName,mode:item.itemMode}))
     }
   });
 }
