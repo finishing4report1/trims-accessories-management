@@ -1052,7 +1052,7 @@ style="flex:2;min-width:180px">
 <option value="flat">Not Size-wise</option>
 </select>
 
-<input id="itemMultiplier" type="number" min="1" max="100" step="1" value="1" inputmode="numeric" aria-label="Item multiplier" placeholder="Multiplier" style="flex:0.7;min-width:105px">
+<input id="itemMultiplier" type="number" min="1" max="100" step="1" value="" inputmode="numeric" aria-label="Item multiplier" placeholder="Multiplier (optional)" style="flex:0.7;min-width:105px">
 
 <button class="btn light" id="addItem" type="button">
 + Add Item
@@ -2528,7 +2528,7 @@ function renderItems(){
             ?"Size-wise"
             :"Not Size-wise"}
         </td>
-        <td>${Number(item.multiplier)||1}</td>
+        <td>${Number(item.multiplier)>1?Number(item.multiplier):""}</td>
         <td>
           <button class="btn danger"
             data-remove="${index}"
@@ -2587,7 +2587,7 @@ $("addItem").onclick=()=>{
 
   items.push({name,mode,multiplier});
   $("itemName").value="";
-  $("itemMultiplier").value="1";
+  $("itemMultiplier").value="";
   renderItems();
 };
 
