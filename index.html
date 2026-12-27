@@ -2767,7 +2767,7 @@ async function loadCloudPurchaseOrderDetails(id){
         sizes:(detail.sizes||[]).map(row=>row.size),
         qty:(detail.sizes||[]).map(row=>row.quantity),
         inciemData:detail.inciemData||null,
-        items:(detail.items||[]).map(item=>({id:item.id,name:item.name,mode:item.mode})),
+        items:Array.isArray(detail.items)?detail.items.map(item=>({id:item.id,name:item.name,mode:item.mode})):po.items,
         detailsLoaded:true,
         detailsLoadedAt:Date.now()
       });
