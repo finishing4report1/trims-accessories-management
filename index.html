@@ -2363,9 +2363,20 @@ function page(name){
     else page("po");
   }
 
-  if(name==="movement" && !movementsReady && !movementsLoading){
-    // The transaction editor needs full quantity history for the selected PO.
-    loadCloudMovements();
+  if(name==="movement"){
+    if(!movementsReady&&!movementsLoading){
+      loadCloudMovements();
+    }else if(activePo?.id&&!hasFreshMovementPoCache(activePo.id)){
+      // Returning to the editor with an already-selected PO still loads only
+      // that PO's details, even when global transaction summaries are cached.
+      loadCloudMovementsForPo(activePo.id).then(ok=>{
+        if(ok&&activePo?.id) {
+          movementsReady=true;
+          refreshMovement();
+          checkMoveDuplicate();
+        }
+      });
+    }
   }
   if(["history","calc"].includes(name) && !movementsSummaryReady && !movementsSummaryLoading && !(name==="calc" && selectedHistory && hasFreshMovementPoCache(selectedHistory))){
     // History/search first loads lightweight movement headers; quantity details are paged in.
