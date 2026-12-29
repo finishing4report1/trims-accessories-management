@@ -2363,9 +2363,20 @@ function page(name){
     else page("po");
   }
 
-  if(name==="movement" && !movementsReady && !movementsLoading){
-    // The transaction editor needs full quantity history for the selected PO.
-    loadCloudMovements();
+  if(name==="movement"){
+    if(!movementsReady&&!movementsLoading){
+      loadCloudMovements();
+    }else if(activePo?.id&&!hasFreshMovementPoCache(activePo.id)){
+      // Returning to the editor with an already-selected PO still loads only
+      // that PO's details, even when global transaction summaries are cached.
+      loadCloudMovementsForPo(activePo.id).then(ok=>{
+        if(ok&&activePo?.id) {
+          movementsReady=true;
+          refreshMovement();
+          checkMoveDuplicate();
+        }
+      });
+    }
   }
   if(["history","calc"].includes(name) && !movementsSummaryReady && !movementsSummaryLoading && !(name==="calc" && selectedHistory && hasFreshMovementPoCache(selectedHistory))){
     // History/search first loads lightweight movement headers; quantity details are paged in.
@@ -3310,11 +3321,21 @@ function refreshMovement(){
       }
 
       refreshMovement();
-      if(id==="mPo"&&activePo&&!activePo.detailsLoaded){
+      if(id==="mPo"&&activePo){
         const selectedId=activePo.id;
-        loadCloudPurchaseOrderDetails(selectedId).then(ok=>{
-          if(ok&&activePo?.id===selectedId)refreshMovement();
-        });
+        (async()=>{
+          const detailsOk=activePo.detailsLoaded||await loadCloudPurchaseOrderDetails(selectedId);
+          if(!detailsOk||activePo?.id!==selectedId)return;
+          if(!hasFreshMovementPoCache(selectedId)){
+            const movementsOk=await loadCloudMovementsForPo(selectedId);
+            if(!movementsOk)return;
+          }
+          if(activePo?.id===selectedId){
+            movementsReady=true;
+            refreshMovement();
+            checkMoveDuplicate();
+          }
+        })();
       }
     };
   });
@@ -3571,8 +3592,6 @@ async function loadCloudMovementsForPo(poId){
   const session=movementDataSession;
   if(!poId)return false;
   if(!await loadCloudPurchaseOrderDetails(poId))return false;
-  if(movementsReady)return true;
-  if(movementsLoading && movementsLoadPromise)return await movementsLoadPromise;
   if(hasFreshMovementPoCache(poId))return true;
   try{
     const result=await callBackend("GET","/movements/po/"+encodeURIComponent(poId));
@@ -3612,12 +3631,14 @@ async function loadCloudMovementSummaries(){
         auditHistory:[]
       }));
       movementsSummaryReady=true;
+      movementsReady=true;
       renderTransactions();
       searchHistory();
       return true;
     }catch(err){
       if(session!==movementDataSession)return false;
       movementsSummaryReady=false;
+      movementsReady=false;
       store.moves=[];
       renderTransactions();
       searchHistory();
@@ -3647,38 +3668,32 @@ async function loadVisibleMovementDetails(ids){
   return true;
 }
 
-function loadCloudMovements(){
+async function loadCloudMovements(){
   const session=movementDataSession;
-  if(movementsReady) return Promise.resolve(true);
-  if(movementsLoading && movementsLoadPromise) return movementsLoadPromise;
+  if(movementsLoading&&movementsLoadPromise)return movementsLoadPromise;
   movementsLoading=true;
-  movementsReady=false;
-  checkMoveDuplicate();
   movementsLoadPromise=(async()=>{
     try{
-      if(movementsSummaryLoading&&movementsSummaryPromise)await movementsSummaryPromise;
-      const result=await callBackend("GET","/movements");
+      // Load lightweight transaction headers first; never fetch every movement's
+      // size-wise details just because the editor page was opened.
+      const summariesLoaded=await loadCloudMovementSummaries();
       if(session!==movementDataSession)return false;
-      if(!Array.isArray(result.movements)) throw new Error("Invalid movement response from backend.");
-      store.moves=result.movements.map(mapCloudMovement);
+      if(!summariesLoaded)throw new Error("Transaction summaries could not be loaded.");
+      if(activePo?.id){
+        const selectedLoaded=await loadCloudMovementsForPo(activePo.id);
+        if(session!==movementDataSession)return false;
+        if(!selectedLoaded)return false;
+      }
       movementsReady=true;
-      movementsSummaryReady=true;
-      renderTransactions();
-      searchHistory();
       refreshMovement();
       checkMoveDuplicate();
-      showMessage("mMsg","Received & Delivered cloud records loaded successfully.");
+      showMessage("mMsg","Cloud transaction summaries loaded. Details are loaded for the selected PO only.");
       return true;
     }catch(err){
       if(session!==movementDataSession)return false;
       movementsReady=false;
-      movementsSummaryReady=false;
-      movementPoCache.clear();
-      store.moves=[];
-      renderTransactions();
-      searchHistory();
-      checkMoveDuplicate();
       showMessage("mMsg","Appwrite cloud records could not be loaded: "+err.message,true);
+      checkMoveDuplicate();
       return false;
     }finally{
       if(session===movementDataSession){
@@ -3926,7 +3941,17 @@ function renderTransactions(){
     (reportHistoryPage>1?'<button class="btn light" data-history-page="'+(reportHistoryPage-1)+'" type="button">Previous</button>':'')+
     (reportHistoryPage<pageCount?'<button class="btn light" data-history-page="'+(reportHistoryPage+1)+'" type="button">Next</button>':'');
   pagination.querySelectorAll("[data-history-page]").forEach(button=>button.onclick=()=>{reportHistoryPage=Number(button.dataset.historyPage);renderTransactions();});
-  document.querySelectorAll("[data-edit-move]").forEach(btn=>btn.onclick=async()=>{if(!await loadCloudMovements())return;startEditMovement(btn.dataset.editMove);});
+  document.querySelectorAll("[data-edit-move]").forEach(btn=>btn.onclick=async()=>{
+    const movementId=btn.dataset.editMove;
+    try{
+      await loadVisibleMovementDetails([movementId]);
+      const movement=store.moves.find(m=>m.id===movementId);
+      if(!movement||movement.summaryOnly)throw new Error("Transaction details could not be loaded.");
+      await startEditMovement(movementId);
+    }catch(err){
+      showMessage("mMsg","This transaction could not be opened for editing: "+err.message,true);
+    }
+  });
 
   document.querySelectorAll("[data-delete-move]").forEach(btn=>btn.onclick=()=>showDeleteWarning("Delete this Received/Delivered transaction and its size-wise quantity details permanently?",async()=>{
     await callBackend("DELETE","/movements/"+encodeURIComponent(btn.dataset.deleteMove));movementsReady=false;movementsSummaryReady=false;movementPoCache.clear();store.moves=[];await loadCloudMovementSummaries();
