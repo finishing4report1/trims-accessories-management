@@ -2306,7 +2306,7 @@ let poAuditLoadingIds=new Set();
 function hasFreshMovementPoCache(poId){
   const loadedAt=movementPoCache.get(poId);
   if(!loadedAt)return false;
-  if(Date.now()-loadedAt>30000){
+  if(Date.now()-loadedAt>300000){
     movementPoCache.delete(poId);
     return false;
   }
@@ -2742,7 +2742,7 @@ function updatePoLock(showDuplicateMessage=false){
 async function loadCloudPurchaseOrderDetails(id){
   const po=store.pos.find(p=>p.id===id);
   if(!po)return false;
-  if(po.detailsLoaded&&Date.now()-(po.detailsLoadedAt||0)<60000)return true;
+  if(po.detailsLoaded&&Date.now()-(po.detailsLoadedAt||0)<300000)return true;
   po.detailsLoaded=false;
   if(poDetailPromises.has(id))return poDetailPromises.get(id);
   const session=movementDataSession;
@@ -3106,13 +3106,8 @@ function renderAllOrders(){
   const pageCount=Math.max(1,Math.ceil(filtered.length/ALL_ORDERS_PAGE_SIZE));
   allOrdersPage=Math.min(Math.max(1,allOrdersPage),pageCount);
   const pageRows=filtered.slice((allOrdersPage-1)*ALL_ORDERS_PAGE_SIZE,allOrdersPage*ALL_ORDERS_PAGE_SIZE);
-  const auditIds=pageRows.filter(p=>!p.auditLoaded).map(p=>p.id);
-  if(auditIds.length){
-    const session=movementDataSession;
-    loadCloudPurchaseOrderAudits(auditIds).then(ok=>{
-      if(ok&&session===movementDataSession)renderAllOrders();
-    });
-  }
+  // Audit history is fetched only when a specific PO is opened or edited.
+  // The All Orders list uses summary metadata and must not prefetch audit rows.
   $("allOrdersCount").textContent=filtered.length+" order(s) · Page "+allOrdersPage+" of "+pageCount;
   $("allOrdersRows").innerHTML=pageRows.map(p=>{
     const total=orderTotal(p);
@@ -4201,7 +4196,7 @@ $("resetHistory").onclick=()=>{
 function renderHistory(){
   const p=store.pos.find(x=>x.id===selectedHistory);
   if(!p)return;
-  if(!p.detailsLoaded||Date.now()-(p.detailsLoadedAt||0)>=60000){
+  if(!p.detailsLoaded||Date.now()-(p.detailsLoadedAt||0)>=300000){
     $("reportBody").innerHTML='<p class="muted">Loading this Order Entry…</p>';
     const selectedId=p.id;
     loadCloudPurchaseOrderDetails(selectedId).then(ok=>{
